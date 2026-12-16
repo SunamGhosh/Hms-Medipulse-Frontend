@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   ChevronDown, ChevronRight, Users, User, CheckCircle, AlertCircle,
-  Loader2, Search, Phone, MapPin, Droplets, Heart, Calendar
+  Loader2, Search, Phone, MapPin, Droplets, Heart, Calendar, Clock
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import './PatientsList.css';
@@ -100,6 +100,18 @@ const UserBlock = ({ userData, search }) => {
               )}
             </div>
             <div className="pl-user-email">{userData.email}</div>
+            <div className="pl-user-last-login">
+              <Clock size={12} />
+              <span>
+                Last Login:{' '}
+                {userData.last_login
+                  ? new Date(userData.last_login).toLocaleString('en-US', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short'
+                    })
+                  : 'Never logged in yet'}
+              </span>
+            </div>
           </div>
         </div>
         <div className="pl-user-right">

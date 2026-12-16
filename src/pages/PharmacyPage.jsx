@@ -319,9 +319,6 @@ const PharmacyPage = () => {
                   </button>
                 )}
               </div>
-              <button type="submit" className="pp-search-submit-btn">
-                <Search size={16} /> Search
-              </button>
             </form>
 
             {token && (

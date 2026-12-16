@@ -176,6 +176,112 @@
   border-color: #fda4af;
 }
 
+/* Date Filter Bar */
+.al-date-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.al-date-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.al-date-icon {
+  position: absolute;
+  left: 12px;
+  color: #0d9488;
+  pointer-events: none;
+}
+
+.al-date-input {
+  padding: 8px 32px 8px 36px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  background: #f8fafc;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.al-date-input:focus {
+  background: #ffffff;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+
+.al-date-clear-btn {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.al-date-clear-btn:hover {
+  color: #0f172a;
+}
+
+.al-date-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.al-date-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.al-date-pill:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.al-date-pill.active {
+  background: #0d9488;
+  color: #ffffff;
+  border-color: #0d9488;
+  box-shadow: 0 3px 8px rgba(13, 148, 136, 0.25);
+}
+
+.al-date-count {
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.al-date-pill.active .al-date-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
 /* Results info bar */
 .al-results-info {
   font-size: 13px;

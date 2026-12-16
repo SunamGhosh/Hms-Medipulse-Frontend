@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Star, Users, Loader2, Search, X } from 'lucide-react';
+import { Clock, Star, Users, Loader2, Search, X, Heart } from 'lucide-react';
+import toast from 'react-hot-toast';
 import RoleSelectionModal from '../components/RoleSelectionModal';
 import BookAppointmentModal from '../components/BookAppointmentModal';
 import SignupModal from '../components/SignupModal';
@@ -16,8 +17,11 @@ const DoctorsPage = () => {
   const [allDoctors, setAllDoctors] = useState([]);
   const [specializations, setSpecializations] = useState([]);
   const [selectedSpecialty, setSelectedSpecialty] = useState('');
+  const [showWishlistOnly, setShowWishlistOnly] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
+  const [wishlistDoctorIds, setWishlistDoctorIds] = useState(new Set());
+  const [wishlistDoctorCount, setWishlistDoctorCount] = useState(0);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
@@ -83,7 +87,74 @@ const DoctorsPage = () => {
       }
     };
     fetchDoctors();
-  }, []);
+    if (token) {
+      fetchDoctorWishlist();
+    }
+  }, [token]);
+
+  const fetchDoctorWishlist = async () => {
+    try {
+      const res = await fetch(`${API}/wishlist`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success) {
+        const ids = data.doctor_ids || [];
+        setWishlistDoctorIds(new Set(ids));
+        setWishlistDoctorCount(typeof data.total_doctors === 'number' ? data.total_doctors : ids.length);
+      }
+    } catch (err) {
+      console.error('Error fetching doctor wishlist:', err);
+    }
+  };
+
+  const handleToggleDoctorWishlist = async (doctorId, e) => {
+    if (e) e.stopPropagation();
+    if (!token) {
+      toast.error('Please login to save doctors to your wishlist.');
+      setIsRoleModalOpen(true);
+      return;
+    }
+
+    const wasWishlisted = wishlistDoctorIds.has(doctorId);
+    const updatedSet = new Set(wishlistDoctorIds);
+    if (wasWishlisted) {
+      updatedSet.delete(doctorId);
+    } else {
+      updatedSet.add(doctorId);
+    }
+    setWishlistDoctorIds(updatedSet);
+    setWishlistDoctorCount(updatedSet.size);
+
+    try {
+      const res = await fetch(`${API}/wishlist/doctor/toggle`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ doctor_id: doctorId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (data.in_wishlist) {
+          toast.success('Added doctor to wishlist ❤️');
+        } else {
+          toast('Removed doctor from wishlist', { icon: '🤍' });
+        }
+        if (typeof data.total_doctors === 'number') {
+          setWishlistDoctorCount(data.total_doctors);
+        }
+      } else {
+        fetchDoctorWishlist();
+        toast.error(data.message || 'Failed to update wishlist');
+      }
+    } catch (error) {
+      console.error('Error updating doctor wishlist:', error);
+      fetchDoctorWishlist();
+      toast.error('Failed to update wishlist');
+    }
+  };
 
   const handleSearchSubmit = (e) => {
     if (e) e.preventDefault();
@@ -96,6 +167,9 @@ const DoctorsPage = () => {
   };
 
   const filteredDoctors = allDoctors.filter(doc => {
+    if (showWishlistOnly && !wishlistDoctorIds.has(doc.id)) {
+      return false;
+    }
     const matchesSpecialty = !selectedSpecialty || doc.specialty === selectedSpecialty;
     const q = activeSearchQuery.trim().toLowerCase();
     const name = (doc.name || '').toLowerCase();
@@ -172,13 +246,14 @@ const DoctorsPage = () => {
                   </button>
                 )}
               </div>
-              <button type="submit" className="dp-search-submit-btn">
-                <Search size={16} /> Search
-              </button>
             </form>
 
             {token && (
               <div className="dp-header-user-bar">
+                <Link to="/wishlist" className="dp-header-action-btn" title="My Wishlist">
+                  <Heart size={20} className={wishlistDoctorCount > 0 ? 'wishlist-icon-filled' : ''} />
+                  {wishlistDoctorCount > 0 && <span className="dp-header-badge">{wishlistDoctorCount}</span>}
+                </Link>
                 <ProfileDropdown />
               </div>
             )}
@@ -190,20 +265,42 @@ const DoctorsPage = () => {
           <aside className="dp-sidebar">
             <ul className="dp-specialty-list">
               <li 
-                className={`dp-specialty-item ${selectedSpecialty === '' ? 'active' : ''}`}
-                onClick={() => setSelectedSpecialty('')}
+                className={`dp-specialty-item ${selectedSpecialty === '' && !showWishlistOnly ? 'active' : ''}`}
+                onClick={() => {
+                  setSelectedSpecialty('');
+                  setShowWishlistOnly(false);
+                }}
               >
                 All Specializations
               </li>
               {specializations.map((spec, idx) => (
                 <li 
                   key={idx} 
-                  className={`dp-specialty-item ${selectedSpecialty === spec ? 'active' : ''}`}
-                  onClick={() => setSelectedSpecialty(spec)}
+                  className={`dp-specialty-item ${selectedSpecialty === spec && !showWishlistOnly ? 'active' : ''}`}
+                  onClick={() => {
+                    setSelectedSpecialty(spec);
+                    setShowWishlistOnly(false);
+                  }}
                 >
                   {spec}
                 </li>
               ))}
+
+              {token && (
+                <li 
+                  className={`dp-specialty-item dp-specialty-item-wishlist ${showWishlistOnly ? 'active' : ''}`}
+                  onClick={() => {
+                    setShowWishlistOnly(!showWishlistOnly);
+                    setSelectedSpecialty('');
+                  }}
+                  title="Filter to only wishlisted doctors"
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Heart size={16} fill="#e11d48" color="#e11d48" /> My Wishlist
+                  </span>
+                  <span className="dp-wishlist-count-pill">{wishlistDoctorCount}</span>
+                </li>
+              )}
             </ul>
           </aside>
 
@@ -214,9 +311,24 @@ const DoctorsPage = () => {
                 <Loader2 size={32} className="spin" style={{ animation: 'spin 1s linear infinite', color: 'var(--primary-color)' }} />
               </div>
             ) : filteredDoctors.length > 0 ? (
-              filteredDoctors.map(doctor => (
+              filteredDoctors.map(doctor => {
+                const isWishlisted = wishlistDoctorIds.has(doctor.id);
+                return (
                 <div key={doctor.id} className="dp-doctor-card">
                   <div className="dp-doctor-image-wrapper">
+                    <button
+                      type="button"
+                      className={`dp-wishlist-btn ${isWishlisted ? 'active' : ''}`}
+                      onClick={(e) => handleToggleDoctorWishlist(doctor.id, e)}
+                      title={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                      aria-label={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                    >
+                      <Heart
+                        size={18}
+                        fill={isWishlisted ? '#e11d48' : 'none'}
+                        color={isWishlisted ? '#e11d48' : '#64748b'}
+                      />
+                    </button>
                     <img 
                       src={doctor.image} 
                       alt={doctor.name} 
@@ -241,11 +353,22 @@ const DoctorsPage = () => {
                     <button className="dp-book-btn" onClick={() => handleBookAppointment(doctor.id)}>Book appointment</button>
                   </div>
                 </div>
-              ))
+                );
+              })
             ) : (
               <div className="dp-no-doctors">
-                <p>No doctors found for this specialization.</p>
-                <button className="dp-reset-btn" onClick={() => setSelectedSpecialty('')}>View All Doctors</button>
+                {showWishlistOnly ? (
+                  <>
+                    <Heart size={44} color="#e11d48" style={{ marginBottom: '12px' }} />
+                    <p>No doctors in your wishlist yet.</p>
+                    <button className="dp-reset-btn" onClick={() => setShowWishlistOnly(false)}>Browse All Doctors</button>
+                  </>
+                ) : (
+                  <>
+                    <p>No doctors found for this specialization.</p>
+                    <button className="dp-reset-btn" onClick={() => { setSelectedSpecialty(''); setShowWishlistOnly(false); }}>View All Doctors</button>
+                  </>
+                )}
               </div>
             )}
           </main>

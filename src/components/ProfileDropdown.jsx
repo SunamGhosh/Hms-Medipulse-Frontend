@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, LogOut, Settings, Gift, Package, LayoutDashboard, Heart } from 'lucide-react';
+import { User, LogOut, Package, LayoutDashboard, Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
 import './ProfileDropdown.css';
 
@@ -69,12 +69,6 @@ const ProfileDropdown = () => {
           <Link to="/my-orders" className="profile-dropdown-item" onClick={() => setIsOpen(false)}>
             <Package size={18} /> My Orders
           </Link>
-          <div className="profile-dropdown-item" onClick={() => setIsOpen(false)}>
-            <Settings size={18} /> Theme
-          </div>
-          <div className="profile-dropdown-item" onClick={() => setIsOpen(false)}>
-            <Gift size={18} /> Share with a friend
-          </div>
           
           <div className="profile-dropdown-divider"></div>
           

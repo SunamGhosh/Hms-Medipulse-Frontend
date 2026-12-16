@@ -328,7 +328,6 @@ const Home = () => {
         <section id="doctors" className="mg-section">
           <div className="mg-section-header">
             <div>
-              <div className="mg-section-tag">01 - OUR PHYSICIANS</div>
               <h2 className="mg-section-title">Meet the doctors</h2>
             </div>
             <div className="mg-search-bar">
@@ -373,7 +372,6 @@ const Home = () => {
         <section id="pharmacy" className="mg-section" style={{ background: '#F8F9FA' }}>
           <div className="mg-section-header">
             <div>
-              <div className="mg-section-tag">02 - PHARMACY</div>
               <h2 className="mg-section-title">Medicines at your door</h2>
             </div>
             <div className="mg-search-bar">

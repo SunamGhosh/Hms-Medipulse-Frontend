@@ -7,6 +7,18 @@ import {
   Search, Filter, CalendarDays, RotateCcw, RefreshCw, Mail, IndianRupee, FileText, Download, CreditCard, Pill, Tag
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  APPOINTMENT_STATUS_TABS,
+  APPOINTMENT_DATE_TABS,
+  getEffectiveAppointmentStatus,
+  matchesAppointmentStatus,
+  matchesAppointmentDate,
+  getStatusCounts,
+  getDateCounts,
+  toLocalDateKey,
+  toAppointmentDateKey,
+  parseAppointmentDateTime,
+} from '../utils/appointmentFilters';
 import './DoctorDashboard.css';
 import './AppointmentsList.css';
 import WritePrescriptionModal from '../components/WritePrescriptionModal';
@@ -78,7 +90,7 @@ const DoctorDashboard = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState('');
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState('');
   const [patients, setPatients] = useState([]);
   const [patientLoading, setPatientLoading] = useState(false);
   const [patientSearchQuery, setPatientSearchQuery] = useState('');
@@ -96,9 +108,18 @@ const DoctorDashboard = () => {
   // Real-time clock for appointment meeting time validation
   const [nowTime, setNowTime] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setNowTime(new Date()), 15000);
+    const timer = setInterval(() => setNowTime(new Date()), 5000);
     return () => clearInterval(timer);
   }, []);
+
+  // 1-second live ticker while View Specs modal is open for real-time meeting duration
+  const [liveModalTime, setLiveModalTime] = useState(() => new Date());
+  useEffect(() => {
+    if (!showSpecsModal) return;
+    setLiveModalTime(new Date());
+    const timer = setInterval(() => setLiveModalTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, [showSpecsModal]);
 
   // Parse appointment scheduled Date object from appointment_date and appointment_time
   const getScheduledDateTime = useCallback((appt) => {
@@ -181,26 +202,15 @@ const DoctorDashboard = () => {
 
   // Dynamic effective status (if pending/confirmed past scheduled time or meeting limit without action, status is expired)
   const getEffectiveStatus = useCallback((appt) => {
-    const st = (appt?.status || 'pending').toLowerCase().trim();
-    if (['completed', 'cancelled', 'rejected', 'expired'].includes(st)) return st;
-
-    const scheduled = getScheduledDateTime(appt);
-    if (scheduled) {
-      if (st === 'pending' && nowTime > scheduled) {
-        return 'expired';
-      }
-      if (st === 'confirmed' && !appt.meet_time_start) {
-        const expireTime = new Date(scheduled.getTime() + 30 * 60 * 1000);
-        if (nowTime > expireTime) return 'expired';
-      }
-    }
-    return st;
-  }, [getScheduledDateTime, nowTime]);
+    return getEffectiveAppointmentStatus(appt, nowTime);
+  }, [nowTime]);
 
   // Parse follow-up scheduled date & time
   const getFollowUpScheduledDateTime = useCallback((appt) => {
     if (!appt?.follow_up_date) return null;
-    const d = new Date(appt.follow_up_date);
+    const dateKey = toAppointmentDateKey(appt.follow_up_date);
+    if (!dateKey) return null;
+    const [year, monthNum, date] = dateKey.split('-').map(Number);
     const timeStr = String(appt.follow_up_time || appt.appointment_time || '10:00').trim();
     let hours = 0;
     let minutes = 0;
@@ -217,18 +227,7 @@ const DoctorDashboard = () => {
       hours = parts[0] || 0;
       minutes = parts[1] || 0;
     }
-    let year, month, date;
-    if (typeof appt.follow_up_date === 'string' && appt.follow_up_date.includes('-')) {
-      const dateParts = appt.follow_up_date.split('T')[0].split('-').map(Number);
-      year = dateParts[0];
-      month = dateParts[1] - 1;
-      date = dateParts[2];
-    } else {
-      year = d.getFullYear();
-      month = d.getMonth();
-      date = d.getDate();
-    }
-    return new Date(year, month, date, hours, minutes, 0, 0);
+    return new Date(year, (monthNum || 1) - 1, date || 1, hours, minutes, 0, 0);
   }, []);
 
   const isStartFollowUpMeetEnabled = useCallback((appt) => {
@@ -585,7 +584,7 @@ const DoctorDashboard = () => {
     fetchPatients();
     fetchDoctorPrescriptions();
     fetchDoctorMedicalRecords();
-    const intervalId = setInterval(() => fetchAppointments(true), 15000);
+    const intervalId = setInterval(() => fetchAppointments(true), 5000);
     return () => clearInterval(intervalId);
   }, [fetchAppointments, fetchProfile, fetchPatients, fetchDoctorPrescriptions, fetchDoctorMedicalRecords]);
 
@@ -1118,34 +1117,19 @@ const DoctorDashboard = () => {
 
   const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-  const getStatusCount = (key) => {
-    if (key === 'all') return appointments.length;
-    if (key === 'follow_up') return appointments.filter(a => a.follow_up_date || (a.follow_up_status && a.follow_up_status !== 'none')).length;
-    return appointments.filter(a => getEffectiveStatus(a) === key).length;
-  };
+  const statusCounts = getStatusCounts(appointments, nowTime);
+  const dateCounts = getDateCounts(appointments, statusFilter, nowTime);
 
-  const statusOptions = [
-    { key: 'all', label: 'All', count: getStatusCount('all') },
-    { key: 'pending', label: 'Pending', count: getStatusCount('pending') },
-    { key: 'confirmed', label: 'Confirmed', count: getStatusCount('confirmed') },
-    { key: 'completed', label: 'Completed', count: getStatusCount('completed') },
-    { key: 'follow_up', label: 'Follow-up', count: getStatusCount('follow_up') },
-    { key: 'expired', label: 'Expired', count: getStatusCount('expired') },
-    { key: 'cancelled', label: 'Cancelled', count: getStatusCount('cancelled') },
-    { key: 'rejected', label: 'Rejected', count: getStatusCount('rejected') },
-  ];
+  const statusOptions = APPOINTMENT_STATUS_TABS.map(tab => ({
+    key: tab.key,
+    label: tab.label,
+    count: statusCounts[tab.key] || 0,
+  }));
 
   const filteredAppointments = appointments.filter((appt) => {
     // 1. Status Filter
-    if (statusFilter === 'follow_up') {
-      if (!appt.follow_up_date && (!appt.follow_up_status || appt.follow_up_status === 'none')) {
-        return false;
-      }
-    } else if (statusFilter !== 'all') {
-      const apptStatus = getEffectiveStatus(appt);
-      if (apptStatus !== statusFilter) {
-        return false;
-      }
+    if (!matchesAppointmentStatus(appt, statusFilter, nowTime)) {
+      return false;
     }
 
     // 2. Search Query (Patient Name, Disease, Symptoms, Phone)
@@ -1166,24 +1150,9 @@ const DoctorDashboard = () => {
       }
     }
 
-    // 3. Date / Time Filter
-    if (datePreset === 'today') {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const apptDateStr = new Date(appt.appointment_date).toISOString().split('T')[0];
-      if (apptDateStr !== todayStr) return false;
-    } else if (datePreset === 'upcoming') {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const apptDate = new Date(appt.appointment_date);
-      if (apptDate < today) return false;
-    } else if (datePreset === 'past') {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const apptDate = new Date(appt.appointment_date);
-      if (apptDate >= today) return false;
-    } else if (dateFilter) {
-      const apptDateStr = new Date(appt.appointment_date).toISOString().split('T')[0];
-      if (apptDateStr !== dateFilter) return false;
+    // 3. Date Filter (Calendar, Today, Upcoming, History)
+    if (!matchesAppointmentDate(appt, { selectedDate: dateFilter, datePreset }, nowTime)) {
+      return false;
     }
 
     return true;
@@ -1726,10 +1695,10 @@ Verification Status: Digitally Verified Medical Record
                     <span className="al-tab-count">{opt.count}</span>
                   </button>
                 ))}
-                {(searchQuery || statusFilter !== 'all' || dateFilter || datePreset !== 'all') && (
+                {(searchQuery || statusFilter !== 'all' || dateFilter || datePreset) && (
                   <button
                     className="al-reset-btn"
-                    onClick={() => { setSearchQuery(''); setStatusFilter('all'); setDateFilter(''); setDatePreset('all'); }}
+                    onClick={() => { setSearchQuery(''); setStatusFilter('all'); setDateFilter(''); setDatePreset(''); }}
                     title="Reset filters"
                   >
                     <RefreshCw size={14} /> Reset
@@ -1737,7 +1706,7 @@ Verification Status: Digitally Verified Medical Record
                 )}
               </div>
 
-              {/* Date Filters Option */}
+              {/* Date Filters Option (Calendar, Today, Upcoming, History) */}
               <div className="dd-date-tracking-box" style={{ marginTop: 2, paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
                 <div className="dd-date-input-wrap">
                   <CalendarDays size={16} className="dd-date-icon" />
@@ -1746,15 +1715,16 @@ Verification Status: Digitally Verified Medical Record
                     value={dateFilter}
                     onChange={(e) => {
                       setDateFilter(e.target.value);
-                      if (e.target.value) setDatePreset('custom');
+                      if (e.target.value) setDatePreset('');
                     }}
                     className="dd-date-input"
-                    title="Track appointments by date"
+                    aria-label="Filter appointments by calendar date"
+                    title="Track appointments by calendar date"
                   />
                   {dateFilter && (
                     <button
                       className="dd-clear-date-btn"
-                      onClick={() => { setDateFilter(''); setDatePreset('all'); }}
+                      onClick={() => { setDateFilter(''); }}
                       title="Clear date filter"
                     >
                       <X size={14} />
@@ -1763,30 +1733,33 @@ Verification Status: Digitally Verified Medical Record
                 </div>
 
                 <div className="dd-date-presets">
-                  <button
-                    className={`dd-dp-pill ${datePreset === 'all' && !dateFilter ? 'active' : ''}`}
-                    onClick={() => { setDatePreset('all'); setDateFilter(''); }}
-                  >
-                    All Dates
-                  </button>
-                  <button
-                    className={`dd-dp-pill ${datePreset === 'today' ? 'active' : ''}`}
-                    onClick={() => { setDatePreset('today'); setDateFilter(''); }}
-                  >
-                    Today
-                  </button>
-                  <button
-                    className={`dd-dp-pill ${datePreset === 'upcoming' ? 'active' : ''}`}
-                    onClick={() => { setDatePreset('upcoming'); setDateFilter(''); }}
-                  >
-                    Upcoming
-                  </button>
-                  <button
-                    className={`dd-dp-pill ${datePreset === 'past' ? 'active' : ''}`}
-                    onClick={() => { setDatePreset('past'); setDateFilter(''); }}
-                  >
-                    Past
-                  </button>
+                  {APPOINTMENT_DATE_TABS.map(tab => {
+                    const isActive = datePreset === tab.key && !dateFilter;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        className={`dd-dp-pill ${isActive ? 'active' : ''}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                        onClick={() => {
+                          setDateFilter('');
+                          setDatePreset(prev => (prev === tab.key ? '' : tab.key));
+                        }}
+                      >
+                        <span>{tab.label}</span>
+                        <span style={{
+                          background: isActive ? 'rgba(255,255,255,0.25)' : '#f1f5f9',
+                          color: isActive ? '#ffffff' : '#64748b',
+                          padding: '1px 7px',
+                          borderRadius: 10,
+                          fontSize: 11,
+                          fontWeight: 800
+                        }}>
+                          {dateCounts[tab.key] || 0}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1795,8 +1768,8 @@ Verification Status: Digitally Verified Medical Record
             <div className="al-results-info">
               <span>Showing <strong>{filteredAppointments.length}</strong> of {appointments.length} appointments</span>
               {searchQuery && <span> &bull; Filtered by query: "<strong>{searchQuery}</strong>"</span>}
-              {statusFilter !== 'all' && <span> &bull; Status: <strong style={{ textTransform: 'capitalize' }}>{statusFilter}</strong></span>}
-              {(dateFilter || datePreset !== 'all') && <span> &bull; Date: <strong>{dateFilter || datePreset}</strong></span>}
+              {statusFilter !== 'all' && <span> &bull; Status: <strong style={{ textTransform: 'capitalize' }}>{statusFilter === 'follow_up' ? 'Follow-up' : statusFilter}</strong></span>}
+              {(dateFilter || datePreset) && <span> &bull; Date: <strong style={{ textTransform: 'capitalize' }}>{dateFilter || datePreset}</strong></span>}
             </div>
 
             {/* ── Appointments List Body ── */}
@@ -1811,14 +1784,14 @@ Verification Status: Digitally Verified Medical Record
                   <CalendarCheck size={56} className="dd-empty-icon" />
                   <h3>No matching appointments found</h3>
                   <p>
-                    {searchQuery || dateFilter || statusFilter !== 'all' || datePreset !== 'all'
+                    {searchQuery || dateFilter || statusFilter !== 'all' || datePreset
                       ? "No patient appointments match your current search criteria or date filter."
                       : "No appointments scheduled in your doctor portal yet."}
                   </p>
-                  {(searchQuery || dateFilter || statusFilter !== 'all' || datePreset !== 'all') && (
+                  {(searchQuery || dateFilter || statusFilter !== 'all' || datePreset) && (
                     <button
                       className="dd-reset-filters-btn"
-                      onClick={() => { setStatusFilter('all'); setSearchQuery(''); setDateFilter(''); setDatePreset('all'); }}
+                      onClick={() => { setStatusFilter('all'); setSearchQuery(''); setDateFilter(''); setDatePreset(''); }}
                     >
                       Clear Filters & Show All
                     </button>
@@ -1841,8 +1814,8 @@ Verification Status: Digitally Verified Medical Record
                       .slice(0, 2) || 'P';
 
                     // Relative date calculation
-                    const todayStr = new Date().toISOString().split('T')[0];
-                    const apptDateStr = appt.appointment_date ? new Date(appt.appointment_date).toISOString().split('T')[0] : '';
+                    const todayStr = toLocalDateKey(nowTime);
+                    const apptDateStr = toAppointmentDateKey(appt.appointment_date);
                     const isToday = apptDateStr === todayStr;
                     const isPast = apptDateStr && apptDateStr < todayStr;
 
@@ -2741,6 +2714,7 @@ Verification Status: Digitally Verified Medical Record
                             onClick={() => {
                               setSelectedSpecsPatient(appt);
                               setShowSpecsModal(true);
+                              fetchAppointments(true);
                             }}
                           >
                             <Eye size={14} /> View Specs
@@ -3437,7 +3411,9 @@ Verification Status: Digitally Verified Medical Record
       )}
 
       {/* ── View Specs Modal ── */}
-      {showSpecsModal && selectedSpecsPatient && (
+      {showSpecsModal && selectedSpecsPatient && (() => {
+        const liveSpecsPatient = appointments.find(a => a._id === selectedSpecsPatient?._id) || selectedSpecsPatient;
+        return (
         <div className="dd-modal-overlay" onClick={() => setShowSpecsModal(false)}>
           <div className="dd-specs-modal" onClick={(e) => e.stopPropagation()}>
             <div className="dd-specs-modal-header">
@@ -3459,17 +3435,17 @@ Verification Status: Digitally Verified Medical Record
               {/* Patient Banner */}
               <div className="dd-specs-patient-banner">
                 <div className="dd-specs-avatar">
-                  {(selectedSpecsPatient.patient_id?.first_name?.[0] || 'P').toUpperCase()}
+                  {(liveSpecsPatient.patient_id?.first_name?.[0] || 'P').toUpperCase()}
                 </div>
                 <div>
                   <h2 className="dd-specs-name">
-                    {selectedSpecsPatient.patient_id?.first_name
-                      ? `${selectedSpecsPatient.patient_id.first_name} ${selectedSpecsPatient.patient_id.last_name || ''}`.trim()
+                    {liveSpecsPatient.patient_id?.first_name
+                      ? `${liveSpecsPatient.patient_id.first_name} ${liveSpecsPatient.patient_id.last_name || ''}`.trim()
                       : 'Patient'}
                   </h2>
                   <span className="dd-specs-mode-badge">
-                    {selectedSpecsPatient.consult_mode === 'online' ? <Video size={13} /> : <Building2 size={13} />}
-                    {selectedSpecsPatient.consult_mode || 'offline'} consultation
+                    {liveSpecsPatient.consult_mode === 'online' ? <Video size={13} /> : <Building2 size={13} />}
+                    {liveSpecsPatient.consult_mode || 'offline'} consultation
                   </span>
                 </div>
               </div>
@@ -3478,99 +3454,142 @@ Verification Status: Digitally Verified Medical Record
               <div className="dd-specs-grid">
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><Stethoscope size={14} style={{ color: '#0d9488' }} /> Disease / Symptoms</span>
-                  <span className="dd-specs-value">{selectedSpecsPatient.disease || 'General Checkup'}</span>
+                  <span className="dd-specs-value">{liveSpecsPatient.disease || 'General Checkup'}</span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><Calendar size={14} style={{ color: '#2563eb' }} /> Appointment Date</span>
-                  <span className="dd-specs-value">{formatDate(selectedSpecsPatient.appointment_date)}</span>
+                  <span className="dd-specs-value">{formatDate(liveSpecsPatient.appointment_date)}</span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><Clock size={14} style={{ color: '#d97706' }} /> Scheduled Time</span>
-                  <span className="dd-specs-value">{selectedSpecsPatient.appointment_time || '10:00 AM'}</span>
+                  <span className="dd-specs-value">{liveSpecsPatient.appointment_time || '10:00 AM'}</span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><Building2 size={14} style={{ color: '#8b5cf6' }} /> Consult Mode</span>
-                  <span className="dd-specs-value" style={{ textTransform: 'capitalize' }}>{selectedSpecsPatient.consult_mode || 'offline'}</span>
+                  <span className="dd-specs-value" style={{ textTransform: 'capitalize' }}>{liveSpecsPatient.consult_mode || 'offline'}</span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><User size={14} style={{ color: '#0ea5e9' }} /> Gender</span>
                   <span className="dd-specs-value" style={{ textTransform: 'capitalize' }}>
-                    {selectedSpecsPatient.patient_id?.gender || selectedSpecsPatient.gender || 'Male'}
+                    {liveSpecsPatient.patient_id?.gender || liveSpecsPatient.gender || 'Male'}
                   </span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><Mail size={14} style={{ color: '#10b981' }} /> Email Address</span>
-                  <span className="dd-specs-value">{selectedSpecsPatient.patient_id?.email || selectedSpecsPatient.booked_by?.email || 'N/A'}</span>
+                  <span className="dd-specs-value">{liveSpecsPatient.patient_id?.email || liveSpecsPatient.booked_by?.email || 'N/A'}</span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><Phone size={14} style={{ color: '#16a34a' }} /> Phone Number</span>
-                  <span className="dd-specs-value">{selectedSpecsPatient.patient_id?.phone || selectedSpecsPatient.booked_by?.phone || 'N/A'}</span>
+                  <span className="dd-specs-value">{liveSpecsPatient.patient_id?.phone || liveSpecsPatient.booked_by?.phone || 'N/A'}</span>
                 </div>
 
                 <div className="dd-specs-card">
                   <span className="dd-specs-label"><IndianRupee size={14} style={{ color: '#0d9488' }} /> Fee Charged</span>
                   <span className="dd-specs-value" style={{ color: '#0d9488', fontWeight: 800 }}>
-                    {selectedSpecsPatient.fee_charged ? `₹${selectedSpecsPatient.fee_charged}` : doctorProfile?.consult_fee ? `₹${doctorProfile.consult_fee}` : '₹500'}
+                    {liveSpecsPatient.fee_charged ? `₹${liveSpecsPatient.fee_charged}` : doctorProfile?.consult_fee ? `₹${doctorProfile.consult_fee}` : '₹500'}
                   </span>
                 </div>
 
                 <div className="dd-specs-card full-width">
                   <span className="dd-specs-label"><MapPin size={14} style={{ color: '#f43f5e' }} /> Patient / Visit Address</span>
-                  <span className="dd-specs-value">{selectedSpecsPatient.patient_id?.address || selectedSpecsPatient.address || doctorProfile?.visit_address || 'Medipulse Hospital Center, OPD Block'}</span>
+                  <span className="dd-specs-value">{liveSpecsPatient.patient_id?.address || liveSpecsPatient.address || doctorProfile?.visit_address || 'Medipulse Hospital Center, OPD Block'}</span>
                 </div>
               </div>
 
-              {/* ── Meeting Time Details (Dynamic) ── */}
+              {/* ── Meeting Time Details (Real-Time) ── */}
               {(() => {
-                const apptDateObj = getScheduledDateTime(selectedSpecsPatient);
-                const todayStart = new Date();
-                todayStart.setHours(0, 0, 0, 0);
-
-                // Past meet happened: scheduled date is before today, OR status is completed/expired/cancelled/rejected without meet_time_start tracked
-                const isPastAppt = Boolean(
-                  (apptDateObj && apptDateObj < todayStart) ||
-                  (['completed', 'expired', 'cancelled', 'rejected'].includes((selectedSpecsPatient.status || '').toLowerCase()) && !selectedSpecsPatient.meet_time_start)
+                const isOffline = (liveSpecsPatient.consult_mode || 'offline').toLowerCase() === 'offline';
+                const slottedPrimaryStart = isOffline ? parseAppointmentDateTime(liveSpecsPatient) : null;
+                const effectiveStart = liveSpecsPatient.meet_time_start || (
+                  isOffline &&
+                  slottedPrimaryStart &&
+                  (liveSpecsPatient.status === 'completed' || (liveSpecsPatient.status === 'confirmed' && liveSpecsPatient.payment_status === 'paid' && liveModalTime >= slottedPrimaryStart))
+                    ? slottedPrimaryStart
+                    : null
                 );
+                const effectiveEnd = liveSpecsPatient.meet_time_end;
 
-                const hasMeetStarted = Boolean(selectedSpecsPatient.meet_time_start);
-                const hasMeetEnded = Boolean(selectedSpecsPatient.meet_time_end);
+                const hasMeetStarted = Boolean(effectiveStart);
+                const hasMeetEnded = Boolean(effectiveEnd);
 
                 const formatTime = (ts) => {
                   if (!ts) return '—';
-                  return new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+                  return new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
                 };
 
                 const formatDateSub = (ts) => {
                   if (!ts) return null;
-                  return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+                  return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
                 };
 
-                const startTimeDisplay = isPastAppt ? '—' : (hasMeetStarted ? formatTime(selectedSpecsPatient.meet_time_start) : '—');
-                const startTimeSub = isPastAppt ? null : (hasMeetStarted ? formatDateSub(selectedSpecsPatient.meet_time_start) : null);
+                const formatDuration = (ms) => {
+                  const safeMs = Math.max(0, ms);
+                  if (safeMs < 60000) {
+                    return `${Math.max(1, Math.round(safeMs / 1000))} sec`;
+                  }
+                  const mins = Math.floor(safeMs / 60000);
+                  const secs = Math.floor((safeMs % 60000) / 1000);
+                  return secs > 0 ? `${mins} min ${secs} sec` : `${mins} min`;
+                };
 
-                const endTimeDisplay = isPastAppt ? '—' : (hasMeetEnded ? formatTime(selectedSpecsPatient.meet_time_end) : '—');
-                const endTimeSub = isPastAppt ? null : (hasMeetEnded ? formatDateSub(selectedSpecsPatient.meet_time_end) : null);
+                const startTimeDisplay = hasMeetStarted ? formatTime(effectiveStart) : '—';
+                const startTimeSub = hasMeetStarted ? formatDateSub(effectiveStart) : null;
+
+                const endTimeDisplay = hasMeetEnded ? formatTime(effectiveEnd) : '—';
+                const endTimeSub = hasMeetEnded ? formatDateSub(effectiveEnd) : null;
 
                 let totalTimeDisplay = '—';
                 let isLiveProgress = false;
 
-                if (!isPastAppt) {
-                  if (selectedSpecsPatient.meet_time != null) {
-                    totalTimeDisplay = `${selectedSpecsPatient.meet_time} min`;
-                  } else if (hasMeetStarted && hasMeetEnded) {
-                    const durationMins = Math.max(1, Math.round((new Date(selectedSpecsPatient.meet_time_end) - new Date(selectedSpecsPatient.meet_time_start)) / 60000));
-                    totalTimeDisplay = `${durationMins} min`;
-                  } else if (hasMeetStarted && !hasMeetEnded) {
-                    const liveMins = Math.max(1, Math.round((nowTime - new Date(selectedSpecsPatient.meet_time_start)) / 60000));
-                    totalTimeDisplay = `${liveMins} min`;
-                    isLiveProgress = true;
+                if (hasMeetStarted && hasMeetEnded) {
+                  const diffMs = new Date(effectiveEnd) - new Date(effectiveStart);
+                  if (diffMs > 0) {
+                    totalTimeDisplay = formatDuration(diffMs);
+                  } else if (liveSpecsPatient.meet_time != null) {
+                    totalTimeDisplay = `${liveSpecsPatient.meet_time} min`;
+                  } else {
+                    totalTimeDisplay = '1 min';
                   }
+                } else if (liveSpecsPatient.meet_time != null) {
+                  totalTimeDisplay = `${liveSpecsPatient.meet_time} min`;
+                } else if (hasMeetStarted && !hasMeetEnded) {
+                  const liveMs = Math.max(1000, liveModalTime - new Date(effectiveStart));
+                  totalTimeDisplay = formatDuration(liveMs);
+                  isLiveProgress = true;
+                }
+
+                const fuSlottedStart = isOffline ? getFollowUpScheduledDateTime(liveSpecsPatient) : null;
+                const fuEffectiveStart = liveSpecsPatient.follow_up_meet_time_start || (
+                  isOffline &&
+                  fuSlottedStart &&
+                  (liveSpecsPatient.follow_up_status === 'completed' || (liveSpecsPatient.follow_up_status === 'accepted' && liveModalTime >= fuSlottedStart))
+                    ? fuSlottedStart
+                    : null
+                );
+                const fuEffectiveEnd = liveSpecsPatient.follow_up_meet_time_end;
+                const fuStarted = Boolean(fuEffectiveStart);
+                const fuEnded = Boolean(fuEffectiveEnd);
+                const hasFollowUpMeet = Boolean(fuStarted || fuEnded);
+                let fuTotalDisplay = '—';
+                if (fuStarted && fuEnded) {
+                  const fuDiff = new Date(fuEffectiveEnd) - new Date(fuEffectiveStart);
+                  if (fuDiff > 0) {
+                    fuTotalDisplay = formatDuration(fuDiff);
+                  } else if (liveSpecsPatient.follow_up_meet_time != null) {
+                    fuTotalDisplay = `${liveSpecsPatient.follow_up_meet_time} min`;
+                  } else {
+                    fuTotalDisplay = '1 min';
+                  }
+                } else if (liveSpecsPatient.follow_up_meet_time != null) {
+                  fuTotalDisplay = `${liveSpecsPatient.follow_up_meet_time} min`;
+                } else if (fuStarted && !fuEnded) {
+                  fuTotalDisplay = `${formatDuration(Math.max(1000, liveModalTime - new Date(fuEffectiveStart)))} (Live)`;
                 }
 
                 return (
@@ -3588,7 +3607,7 @@ Verification Status: Digitally Verified Medical Record
                         </div>
                         <div>
                           <span style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a', display: 'block' }}>Meeting Time Details</span>
-                          <span style={{ fontSize: '12px', color: '#64748b' }}>Start time, end time & total consultation duration</span>
+                          <span style={{ fontSize: '12px', color: '#64748b' }}>Real-time start time, end time & total consultation duration</span>
                         </div>
                       </div>
                       <span style={{
@@ -3596,11 +3615,11 @@ Verification Status: Digitally Verified Medical Record
                         fontWeight: 700,
                         padding: '3px 10px',
                         borderRadius: '12px',
-                        background: selectedSpecsPatient.consult_mode === 'online' ? '#eff6ff' : '#f5f3ff',
-                        color: selectedSpecsPatient.consult_mode === 'online' ? '#2563eb' : '#7c3aed',
-                        border: `1px solid ${selectedSpecsPatient.consult_mode === 'online' ? '#bfdbfe' : '#ddd6fe'}`
+                        background: liveSpecsPatient.consult_mode === 'online' ? '#eff6ff' : '#f5f3ff',
+                        color: liveSpecsPatient.consult_mode === 'online' ? '#2563eb' : '#7c3aed',
+                        border: `1px solid ${liveSpecsPatient.consult_mode === 'online' ? '#bfdbfe' : '#ddd6fe'}`
                       }}>
-                        {selectedSpecsPatient.consult_mode === 'online' ? 'Online Video Meet' : 'Offline / In-Person Meet'}
+                        {liveSpecsPatient.consult_mode === 'online' ? 'Online Video Meet' : 'Offline / In-Person Meet'}
                       </span>
                     </div>
 
@@ -3608,10 +3627,10 @@ Verification Status: Digitally Verified Medical Record
                       {/* Meet Start Time */}
                       <div style={{ background: '#fff', borderRadius: '10px', padding: '12px 14px', border: '1px solid #ccfbf1', textAlign: 'center' }}>
                         <div style={{ fontSize: '11px', fontWeight: 700, color: '#0d9488', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: (!isPastAppt && hasMeetStarted) ? '#10b981' : '#cbd5e1', display: 'inline-block' }} />
+                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: hasMeetStarted ? '#10b981' : '#cbd5e1', display: 'inline-block' }} />
                           Meet Start Time
                         </div>
-                        <div style={{ fontSize: '16px', fontWeight: 800, color: (!isPastAppt && hasMeetStarted) ? '#0f172a' : '#94a3b8' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: hasMeetStarted ? '#0f172a' : '#94a3b8' }}>
                           {startTimeDisplay}
                         </div>
                         {startTimeSub && (
@@ -3624,10 +3643,10 @@ Verification Status: Digitally Verified Medical Record
                       {/* Meet End Time */}
                       <div style={{ background: '#fff', borderRadius: '10px', padding: '12px 14px', border: '1px solid #fecaca', textAlign: 'center' }}>
                         <div style={{ fontSize: '11px', fontWeight: 700, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                          <span style={{ width: 7, height: 7, borderRadius: '2px', background: (!isPastAppt && hasMeetEnded) ? '#ef4444' : '#cbd5e1', display: 'inline-block' }} />
+                          <span style={{ width: 7, height: 7, borderRadius: '2px', background: hasMeetEnded ? '#ef4444' : '#cbd5e1', display: 'inline-block' }} />
                           Meet End Time
                         </div>
-                        <div style={{ fontSize: '16px', fontWeight: 800, color: (!isPastAppt && hasMeetEnded) ? '#0f172a' : '#94a3b8' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 800, color: hasMeetEnded ? '#0f172a' : '#94a3b8' }}>
                           {endTimeDisplay}
                         </div>
                         {endTimeSub && (
@@ -3642,7 +3661,7 @@ Verification Status: Digitally Verified Medical Record
                         <div style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
                           Total Meet Time
                         </div>
-                        <div style={{ fontSize: '18px', fontWeight: 900, color: '#fff', lineHeight: 1.2 }}>
+                        <div style={{ fontSize: '17px', fontWeight: 900, color: '#fff', lineHeight: 1.2 }}>
                           {totalTimeDisplay}
                         </div>
                         {isLiveProgress && (
@@ -3650,15 +3669,61 @@ Verification Status: Digitally Verified Medical Record
                         )}
                       </div>
                     </div>
+
+                    {hasFollowUpMeet && (
+                      <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px dashed #99f6e4' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
+                          Follow-up Meet Time Details
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                          <div style={{ background: '#fff', borderRadius: '10px', padding: '10px 12px', border: '1px solid #ccfbf1', textAlign: 'center' }}>
+                            <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#0d9488', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+                              Follow-up Start
+                            </div>
+                            <div style={{ fontSize: '13.5px', fontWeight: 800, color: fuStarted ? '#0f172a' : '#94a3b8' }}>
+                              {fuStarted ? formatTime(fuEffectiveStart) : '—'}
+                            </div>
+                            {fuStarted && (
+                              <div style={{ fontSize: '11px', color: '#64748b', marginTop: 2 }}>
+                                {formatDateSub(fuEffectiveStart)}
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ background: '#fff', borderRadius: '10px', padding: '10px 12px', border: '1px solid #fecaca', textAlign: 'center' }}>
+                            <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#dc2626', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+                              Follow-up End
+                            </div>
+                            <div style={{ fontSize: '13.5px', fontWeight: 800, color: fuEnded ? '#0f172a' : '#94a3b8' }}>
+                              {fuEnded ? formatTime(fuEffectiveEnd) : '—'}
+                            </div>
+                            {fuEnded && (
+                              <div style={{ fontSize: '11px', color: '#64748b', marginTop: 2 }}>
+                                {formatDateSub(fuEffectiveEnd)}
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ background: 'linear-gradient(135deg, #0d9488, #0ea5e9)', borderRadius: '10px', padding: '10px 12px', textAlign: 'center' }}>
+                            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '4px' }}>
+                              Follow-up Total
+                            </div>
+                            <div style={{ fontSize: '15px', fontWeight: 900, color: '#fff', lineHeight: 1.2 }}>
+                              {fuTotalDisplay}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
 
               {/* View Medical Record Button */}
               {(() => {
-                const targetApptId = selectedSpecsPatient?._id || selectedSpecsPatient?.appointment_id?._id || selectedSpecsPatient?.appointment_id;
+                const targetApptId = liveSpecsPatient?._id || liveSpecsPatient?.appointment_id?._id || liveSpecsPatient?.appointment_id;
                 const matchingAppt = appointments.find(a => a._id === targetApptId);
-                const isPrescAddedFlag = Boolean(selectedSpecsPatient?.prescription_added || matchingAppt?.prescription_added);
+                const isPrescAddedFlag = Boolean(liveSpecsPatient?.prescription_added || matchingAppt?.prescription_added);
 
                 const hasPrescriptionDoc = prescriptions.some(p => {
                   const pApptId = p.appointment_id?._id || p.appointment_id;
@@ -3695,7 +3760,7 @@ Verification Status: Digitally Verified Medical Record
                         onClick={() => {
                           setShowSpecsModal(false);
                           setView(VIEWS.PATIENT_RECORDS);
-                          handleViewDoctorRecordSheet(selectedSpecsPatient);
+                          handleViewDoctorRecordSheet(liveSpecsPatient);
                         }}
                       >
                         <FileText size={16} /> View Medical Record
@@ -3728,7 +3793,8 @@ Verification Status: Digitally Verified Medical Record
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ── View Record Sheet ── */}
       {showRecordSheet && selectedRecordSheet && (

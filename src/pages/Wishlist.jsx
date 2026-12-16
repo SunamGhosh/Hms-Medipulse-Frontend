@@ -7,24 +7,31 @@ import {
   ArrowLeft, 
   ShoppingBag, 
   Check, 
-  AlertCircle, 
-  Sparkles,
-  Loader2
+  Loader2,
+  Stethoscope,
+  Pill,
+  Clock,
+  Star,
+  CalendarCheck
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import ProfileDropdown from '../components/ProfileDropdown';
 import UserSidebar from '../components/UserSidebar';
+import BookAppointmentModal from '../components/BookAppointmentModal';
 import './Wishlist.css';
 
 const API = import.meta.env.VITE_URL || 'http://localhost:5000';
 
 const Wishlist = () => {
   const [wishlistItems, setWishlistItems] = useState([]);
+  const [doctorWishlist, setDoctorWishlist] = useState([]);
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'doctors' | 'medicines'
   const [loading, setLoading] = useState(true);
   const [cartTotalItems, setCartTotalItems] = useState(0);
   const [cartItemMap, setCartItemMap] = useState({});
   const [addingToCartId, setAddingToCartId] = useState(null);
   const [movingAllLoading, setMovingAllLoading] = useState(false);
+  const [isBookModalOpen, setIsBookModalOpen] = useState(false);
+  const [bookDoctorId, setBookDoctorId] = useState(null);
 
   const token = localStorage.getItem('userToken');
   const navigate = useNavigate();
@@ -62,6 +69,7 @@ const Wishlist = () => {
       const data = await res.json();
       if (data.success) {
         setWishlistItems(data.wishlist || []);
+        setDoctorWishlist(data.doctor_wishlist || []);
       } else {
         toast.error(data.message || 'Failed to fetch wishlist');
       }
@@ -115,12 +123,35 @@ const Wishlist = () => {
     }
   };
 
+  const handleRemoveDoctor = async (doctorId) => {
+    try {
+      setDoctorWishlist(prev => prev.filter(item => item.doctor_id !== doctorId));
+
+      const res = await fetch(`${API}/wishlist/doctor/remove/${doctorId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success('Doctor removed from wishlist');
+      } else {
+        fetchWishlist();
+        toast.error(data.message || 'Failed to remove doctor');
+      }
+    } catch (err) {
+      console.error('Error removing doctor:', err);
+      fetchWishlist();
+      toast.error('Failed to remove doctor');
+    }
+  };
+
   const handleClearWishlist = async () => {
-    if (wishlistItems.length === 0) return;
+    if (wishlistItems.length === 0 && doctorWishlist.length === 0) return;
     if (!window.confirm('Are you sure you want to clear your entire wishlist?')) return;
 
     try {
       setWishlistItems([]);
+      setDoctorWishlist([]);
       const res = await fetch(`${API}/wishlist/clear`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -204,35 +235,45 @@ const Wishlist = () => {
     }
   };
 
+  const totalWishlistCount = wishlistItems.length + doctorWishlist.length;
+  const showDoctors = (activeTab === 'all' || activeTab === 'doctors') && doctorWishlist.length > 0;
+  const showMedicines = (activeTab === 'all' || activeTab === 'medicines') && wishlistItems.length > 0;
+
   return (
     <div className={`wl-container with-user-sidebar${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <UserSidebar
         activeItem="wishlist"
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
+        onBookClick={() => {
+          setBookDoctorId(null);
+          setIsBookModalOpen(true);
+        }}
       />
-
-
 
       {/* Main Content */}
       <div className="wl-content-wrapper">
         <div className="wl-header-bar">
           <div>
             <div className="wl-breadcrumb">
+              <Link to="/doctors" className="wl-breadcrumb-link">
+                <ArrowLeft size={16} /> Back to Doctors
+              </Link>
+              <span className="wl-breadcrumb-sep">•</span>
               <Link to="/pharmacy" className="wl-breadcrumb-link">
-                <ArrowLeft size={16} /> Back to Pharmacy
+                Back to Pharmacy
               </Link>
             </div>
             <div className="wl-title-row">
               <h1 className="wl-page-title">My Wishlist</h1>
               <span className="wl-badge-counter">
-                {wishlistItems.length} {wishlistItems.length === 1 ? 'item' : 'items'}
+                {totalWishlistCount} {totalWishlistCount === 1 ? 'item' : 'items'}
               </span>
             </div>
-            <p className="wl-page-subtitle">Saved medicines you want to buy later</p>
+            <p className="wl-page-subtitle">Your saved doctors and medicines</p>
           </div>
 
-          {wishlistItems.length > 0 && (
+          {totalWishlistCount > 0 && (
             <div className="wl-actions-top">
               <button 
                 className="wl-btn-clear" 
@@ -241,115 +282,251 @@ const Wishlist = () => {
               >
                 <Trash2 size={16} /> Clear Wishlist
               </button>
-              <button 
-                className="wl-btn-move-all" 
-                onClick={handleMoveAllToCart}
-                disabled={movingAllLoading}
-              >
-                {movingAllLoading ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" /> Adding to Cart...
-                  </>
-                ) : (
-                  <>
-                    <ShoppingCart size={16} /> Add All In-Stock to Cart
-                  </>
-                )}
-              </button>
+              {wishlistItems.length > 0 && (
+                <button 
+                  className="wl-btn-move-all" 
+                  onClick={handleMoveAllToCart}
+                  disabled={movingAllLoading}
+                >
+                  {movingAllLoading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" /> Adding to Cart...
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart size={16} /> Add All Medicines to Cart
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
         </div>
 
+        {!loading && totalWishlistCount > 0 && (
+          <div className="wl-tabs-row">
+            <button
+              type="button"
+              className={`wl-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+              onClick={() => setActiveTab('all')}
+            >
+              All ({totalWishlistCount})
+            </button>
+            <button
+              type="button"
+              className={`wl-tab-btn ${activeTab === 'doctors' ? 'active' : ''}`}
+              onClick={() => setActiveTab('doctors')}
+            >
+              <Stethoscope size={15} /> Doctors ({doctorWishlist.length})
+            </button>
+            <button
+              type="button"
+              className={`wl-tab-btn ${activeTab === 'medicines' ? 'active' : ''}`}
+              onClick={() => setActiveTab('medicines')}
+            >
+              <Pill size={15} /> Medicines ({wishlistItems.length})
+            </button>
+          </div>
+        )}
+
         {loading ? (
           <div className="wl-loading-box">
             <Loader2 size={36} className="animate-spin text-rose-500" />
-            <p>Loading your saved medicines...</p>
+            <p>Loading your wishlist...</p>
           </div>
-        ) : wishlistItems.length > 0 ? (
-          <div className="wl-grid">
-            {wishlistItems.map((item) => {
-              const med = item.medicine;
-              if (!med) return null;
-              const inStock = (med.stock_available || 0) > 0;
-              const inCartQty = cartItemMap[med._id] || 0;
-              const isAdding = addingToCartId === med._id;
-
-              return (
-                <div key={item.medicine_id} className="wl-card">
-                  <div className="wl-card-image-box">
-                    <button 
-                      className="wl-remove-btn"
-                      onClick={() => handleRemoveItem(med._id)}
-                      title="Remove from wishlist"
-                      aria-label="Remove item"
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                    <img 
-                      src={med.medicine_image || '/img/medicine_bottle.png'} 
-                      alt={med.medicine_name} 
-                      className="wl-card-image"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.src = '/img/medicine_bottle.png';
-                      }}
-                    />
-                  </div>
-
-                  <div className="wl-card-details">
-                    <div className="wl-card-meta">
-                      <span className="wl-card-category">{med.category}</span>
-                      {inStock ? (
-                        <span className="wl-stock-badge in-stock">
-                          ● In Stock ({med.stock_available})
-                        </span>
-                      ) : (
-                        <span className="wl-stock-badge out-stock">
-                          ● Out of Stock
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="wl-card-title">{med.medicine_name}</h3>
-                    {med.generic_name && (
-                      <p className="wl-card-generic">{med.generic_name}</p>
-                    )}
-
-                    <div className="wl-card-specs">
-                      {med.strength && <span>{med.strength}</span>}
-                      {med.unit && <span>• {med.unit}</span>}
-                      {med.manufacturer && <span>• {med.manufacturer}</span>}
-                    </div>
-
-                    <div className="wl-card-footer">
-                      <div className="wl-card-price">
-                        ₹{med.price}
-                      </div>
-
-                      <div className="wl-card-actions">
-                        <button 
-                          className={`wl-btn-add-cart ${!inStock ? 'disabled' : ''} ${inCartQty > 0 ? 'in-cart' : ''}`}
-                          onClick={() => handleAddToCart(med._id)}
-                          disabled={!inStock || isAdding}
-                        >
-                          {isAdding ? (
-                            <Loader2 size={16} className="animate-spin" />
-                          ) : inCartQty > 0 ? (
-                            <>
-                              <Check size={16} /> In Cart ({inCartQty})
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingCart size={16} /> Add to Cart
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+        ) : totalWishlistCount > 0 ? (
+          <div className="wl-sections-stack">
+            {showDoctors && (
+              <section className="wl-section">
+                <div className="wl-section-head">
+                  <Stethoscope size={18} color="#0d9488" />
+                  <h2>Wishlisted Doctors ({doctorWishlist.length})</h2>
                 </div>
-              );
-            })}
+                <div className="wl-grid">
+                  {doctorWishlist.map((item) => {
+                    const doc = item.doctor;
+                    if (!doc) return null;
+                    const docName = `Dr. ${doc.first_name} ${doc.last_name}`;
+                    const avatarFallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(doc.first_name)}+${encodeURIComponent(doc.last_name)}&background=0d9488&color=fff&size=400&font-size=0.33`;
+                    const docImg = (doc.profile_img && !doc.profile_img.includes('placeholder')) ? doc.profile_img : avatarFallback;
+
+                    return (
+                      <div key={item.doctor_id} className="wl-card wl-doctor-card">
+                        <div className="wl-card-image-box wl-doctor-image-box">
+                          <button
+                            className="wl-remove-btn"
+                            onClick={() => handleRemoveDoctor(doc._id)}
+                            title="Remove doctor from wishlist"
+                            aria-label="Remove doctor"
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                          <img
+                            src={docImg}
+                            alt={docName}
+                            className="wl-card-image wl-doctor-image"
+                            onError={(e) => {
+                              e.target.onerror = null;
+                              e.target.src = avatarFallback;
+                            }}
+                          />
+                        </div>
+
+                        <div className="wl-card-details">
+                          <div className="wl-card-meta">
+                            <span className="wl-doctor-specialty">{doc.specialization}</span>
+                            {doc.consult_mode && (
+                              <span className="wl-doctor-mode">{doc.consult_mode}</span>
+                            )}
+                          </div>
+
+                          <h3 className="wl-card-title">{docName}</h3>
+                          {doc.qualification && (
+                            <p className="wl-card-generic">{doc.qualification}</p>
+                          )}
+
+                          <div className="wl-card-specs">
+                            <span><Star size={13} style={{ verticalAlign: 'text-bottom', color: '#0d9488' }} /> {doc.experience_year}y exp</span>
+                            <span>• <Clock size={13} style={{ verticalAlign: 'text-bottom', color: '#0d9488' }} /> {doc.work_time_start}-{doc.work_time_end}</span>
+                          </div>
+
+                          <div className="wl-card-footer">
+                            <div className="wl-card-price">
+                              ₹{doc.consult_fee}
+                            </div>
+
+                            <div className="wl-card-actions">
+                              <button
+                                className="wl-btn-book-doc"
+                                onClick={() => {
+                                  setBookDoctorId(doc._id);
+                                  setIsBookModalOpen(true);
+                                }}
+                              >
+                                <CalendarCheck size={16} /> Book Appointment
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {showMedicines && (
+              <section className="wl-section">
+                <div className="wl-section-head">
+                  <Pill size={18} color="#ea580c" />
+                  <h2>Wishlisted Medicines ({wishlistItems.length})</h2>
+                </div>
+                <div className="wl-grid">
+                  {wishlistItems.map((item) => {
+                    const med = item.medicine;
+                    if (!med) return null;
+                    const inStock = (med.stock_available || 0) > 0;
+                    const inCartQty = cartItemMap[med._id] || 0;
+                    const isAdding = addingToCartId === med._id;
+
+                    return (
+                      <div key={item.medicine_id} className="wl-card">
+                        <div className="wl-card-image-box">
+                          <button 
+                            className="wl-remove-btn"
+                            onClick={() => handleRemoveItem(med._id)}
+                            title="Remove from wishlist"
+                            aria-label="Remove item"
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                          <img 
+                            src={med.medicine_image || '/img/medicine_bottle.png'} 
+                            alt={med.medicine_name} 
+                            className="wl-card-image"
+                            onError={(e) => {
+                              e.target.onerror = null;
+                              e.target.src = '/img/medicine_bottle.png';
+                            }}
+                          />
+                        </div>
+
+                        <div className="wl-card-details">
+                          <div className="wl-card-meta">
+                            <span className="wl-card-category">{med.category}</span>
+                            {inStock ? (
+                              <span className="wl-stock-badge in-stock">
+                                ● In Stock ({med.stock_available})
+                              </span>
+                            ) : (
+                              <span className="wl-stock-badge out-stock">
+                                ● Out of Stock
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="wl-card-title">{med.medicine_name}</h3>
+                          {med.generic_name && (
+                            <p className="wl-card-generic">{med.generic_name}</p>
+                          )}
+
+                          <div className="wl-card-specs">
+                            {med.strength && <span>{med.strength}</span>}
+                            {med.unit && <span>• {med.unit}</span>}
+                            {med.manufacturer && <span>• {med.manufacturer}</span>}
+                          </div>
+
+                          <div className="wl-card-footer">
+                            <div className="wl-card-price">
+                              ₹{med.price}
+                            </div>
+
+                            <div className="wl-card-actions">
+                              <button 
+                                className={`wl-btn-add-cart ${!inStock ? 'disabled' : ''} ${inCartQty > 0 ? 'in-cart' : ''}`}
+                                onClick={() => handleAddToCart(med._id)}
+                                disabled={!inStock || isAdding}
+                              >
+                                {isAdding ? (
+                                  <Loader2 size={16} className="animate-spin" />
+                                ) : inCartQty > 0 ? (
+                                  <>
+                                    <Check size={16} /> In Cart ({inCartQty})
+                                  </>
+                                ) : (
+                                  <>
+                                    <ShoppingCart size={16} /> Add to Cart
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {!showDoctors && !showMedicines && (
+              <div className="wl-empty-box">
+                <div className="wl-empty-icon-wrap">
+                  <Heart size={42} className="wl-empty-heart" />
+                </div>
+                <h2 className="wl-empty-title">
+                  No {activeTab === 'doctors' ? 'doctors' : 'medicines'} in your wishlist
+                </h2>
+                <p className="wl-empty-desc">
+                  {activeTab === 'doctors'
+                    ? 'Save your preferred specialists from the Doctors page for quick booking.'
+                    : 'Save medicines from the Pharmacy page to buy whenever you need them.'}
+                </p>
+                <Link to={activeTab === 'doctors' ? '/doctors' : '/pharmacy'} className="wl-btn-explore">
+                  {activeTab === 'doctors' ? <><Stethoscope size={18} /> Explore Doctors</> : <><ShoppingBag size={18} /> Explore Pharmacy</>}
+                </Link>
+              </div>
+            )}
           </div>
         ) : (
           <div className="wl-empty-box">
@@ -358,14 +535,25 @@ const Wishlist = () => {
             </div>
             <h2 className="wl-empty-title">Your wishlist is empty</h2>
             <p className="wl-empty-desc">
-              Explore our wide variety of genuine medicines and healthcare essentials. Save items here to buy whenever you need them.
+              Save your favorite doctors and genuine medicines here so you can quickly book appointments or order anytime.
             </p>
-            <Link to="/pharmacy" className="wl-btn-explore">
-              <ShoppingBag size={18} /> Explore Pharmacy
-            </Link>
+            <div className="wl-empty-actions">
+              <Link to="/doctors" className="wl-btn-explore wl-btn-explore-doctors">
+                <Stethoscope size={18} /> Explore Doctors
+              </Link>
+              <Link to="/pharmacy" className="wl-btn-explore">
+                <ShoppingBag size={18} /> Explore Pharmacy
+              </Link>
+            </div>
           </div>
         )}
       </div>
+
+      <BookAppointmentModal
+        isOpen={isBookModalOpen}
+        onClose={() => setIsBookModalOpen(false)}
+        preselectedDoctorId={bookDoctorId}
+      />
     </div>
   );
 };

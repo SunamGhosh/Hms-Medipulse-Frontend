@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, ShoppingBasket, Info, MapPin, Navigation, Loader2, Map, CreditCard, Banknote, CheckCircle2, Volume2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ShoppingBasket, Info, MapPin, Navigation, Loader2, Map, CreditCard, Banknote, CheckCircle2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
 import MapPickerModal from '../components/MapPickerModal';
@@ -387,44 +387,78 @@ const Cart = () => {
   };
 
   const [paymentMode, setPaymentMode] = useState('UPI'); // 'UPI' or 'COD'
-  const [showCodSuccessModal, setShowCodSuccessModal] = useState(false);
+  const audioCtxRef = React.useRef(null);
 
-  const playBuzzerSound = () => {
+  const getOrUnlockAudioContext = () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new AudioCtx();
+    }
+    const ctx = audioCtxRef.current;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  };
+
+  const playOrderConfirmationSound = async () => {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const audioCtx = new AudioCtx();
+      const audioCtx = getOrUnlockAudioContext();
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
 
-      const osc1 = audioCtx.createOscillator();
-      const osc2 = audioCtx.createOscillator();
-      const gainNode = audioCtx.createGain();
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-14, audioCtx.currentTime);
+      compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+      compressor.connect(audioCtx.destination);
 
-      osc1.type = 'sawtooth';
-      osc1.frequency.setValueAtTime(150, audioCtx.currentTime); // Low buzz
+      const now = audioCtx.currentTime + 0.02;
+      // Clear, unmistakable audible "Done / Order Placed" confirmation chime (F5 -> A5 -> C6)
+      const notes = [
+        { freq: 698.46,  start: 0.0,  duration: 0.24, gain: 0.55 }, // F5
+        { freq: 880.00,  start: 0.12, duration: 0.28, gain: 0.60 }, // A5
+        { freq: 1046.50, start: 0.24, duration: 0.70, gain: 0.70 }, // C6 ring
+      ];
 
-      osc2.type = 'square';
-      osc2.frequency.setValueAtTime(151.5, audioCtx.currentTime); // Slightly detuned square
+      notes.forEach(({ freq, start, duration, gain }) => {
+        const t = now + start;
 
-      gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-      gainNode.gain.linearRampToValueAtTime(0.25, audioCtx.currentTime + 0.05); // Attack
-      gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime + 0.95);
-      gainNode.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 1.05); // 1.0 second duration
+        const bodyOsc = audioCtx.createOscillator();
+        const bodyGain = audioCtx.createGain();
+        bodyOsc.type = 'triangle';
+        bodyOsc.frequency.setValueAtTime(freq, t);
+        bodyGain.gain.setValueAtTime(0.0001, t);
+        bodyGain.gain.linearRampToValueAtTime(gain, t + 0.01);
+        bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(compressor);
 
-      osc1.connect(gainNode);
-      osc2.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
+        const chimeOsc = audioCtx.createOscillator();
+        const chimeGain = audioCtx.createGain();
+        chimeOsc.type = 'sine';
+        chimeOsc.frequency.setValueAtTime(freq * 2, t);
+        chimeGain.gain.setValueAtTime(0.0001, t);
+        chimeGain.gain.linearRampToValueAtTime(gain * 0.45, t + 0.008);
+        chimeGain.gain.exponentialRampToValueAtTime(0.0001, t + duration * 0.75);
+        chimeOsc.connect(chimeGain);
+        chimeGain.connect(compressor);
 
-      osc1.start();
-      osc2.start();
-
-      osc1.stop(audioCtx.currentTime + 1.05);
-      osc2.stop(audioCtx.currentTime + 1.05);
+        bodyOsc.start(t);
+        chimeOsc.start(t);
+        bodyOsc.stop(t + duration + 0.03);
+        chimeOsc.stop(t + duration + 0.03);
+      });
     } catch (e) {
-      console.warn("Failed to play buzzer sound", e);
+      console.warn("Failed to play order confirmation sound", e);
     }
   };
 
   const handleCheckout = async () => {
+    // Unlock AudioContext synchronously during user click so post-fetch / Razorpay callbacks can play sound
+    getOrUnlockAudioContext();
     if (!cartItems.length) { toast.error('Your cart is empty.'); return; }
     if (!address.street || !address.city || !address.state || !address.zip_code) {
       toast.error('Please enter complete delivery address.');
@@ -442,7 +476,7 @@ const Cart = () => {
         });
         const data = await res.json();
         if (res.ok && data.success) {
-          playBuzzerSound();
+          playOrderConfirmationSound();
           setCartItems([]);
           setOrderConfirmedInfo({
             name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || 'Valued Customer',
@@ -502,6 +536,7 @@ const Cart = () => {
           });
           const verData = await verRes.json();
           if (verData.success) {
+            playOrderConfirmationSound();
             toast.success('🎉 Payment successful! Your order has been placed.');
             setCartItems([]);
             setOrderConfirmedInfo({
@@ -783,7 +818,7 @@ const Cart = () => {
                 <div className="cart-payment-card" style={{ background: 'white', borderRadius: 12, padding: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
                   <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 14px 0', color: '#0f172a' }}>Payment Options</h3>
                   
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                     {/* UPI / Online Option */}
                     <div
                       onClick={() => setPaymentMode('UPI')}
@@ -827,53 +862,6 @@ const Cart = () => {
                         <div style={{ fontSize: 12, color: '#64748b' }}>Pay cash at doorstep</div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Payment Details below address */}
-                  <div style={{
-                    background: paymentMode === 'COD' ? '#fff7ed' : '#f0fdf4',
-                    border: `1px solid ${paymentMode === 'COD' ? '#fed7aa' : '#bbf7d0'}`,
-                    borderRadius: 8,
-                    padding: '12px 16px',
-                    fontSize: 13,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                      <div>
-                        <span style={{ color: '#475569', fontWeight: 500 }}>Payment Mode: </span>
-                        <strong style={{ color: '#0f172a' }}>{paymentMode === 'COD' ? 'COD (Cash on Delivery)' : 'UPI / Online'}</strong>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ color: '#475569', fontWeight: 500 }}>Status: </span>
-                        <span style={{
-                          padding: '3px 10px',
-                          borderRadius: 12,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          background: paymentMode === 'COD' ? '#f97316' : '#16a34a',
-                          color: '#ffffff'
-                        }}>
-                          {paymentMode === 'COD' ? 'Pending' : 'Done'}
-                        </span>
-                      </div>
-                    </div>
-                    {paymentMode === 'COD' && (
-                      <div style={{ 
-                        fontSize: 12, 
-                        color: '#c2410c', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 6, 
-                        borderTop: '1px dashed #fed7aa', 
-                        paddingTop: 8,
-                        marginTop: 2
-                      }}>
-                        <Volume2 size={14} style={{ flexShrink: 0 }} />
-                        <span><strong>Side Note:</strong> A 1-second buzzer alarm will play upon successful booking.</span>
-                      </div>
-                    )}
                   </div>
                 </div>
               )}

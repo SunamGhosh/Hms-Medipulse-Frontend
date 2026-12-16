@@ -1,12 +1,21 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import {
-  Activity, CalendarCheck, Stethoscope, Pill, Bell, User, LogOut,
+  Activity, CalendarCheck, Stethoscope, Pill, User, LogOut,
   ArrowRight, Clock, Heart, ShieldCheck, ArrowUpRight, Users,
   X, CheckCircle2, AlertCircle, XCircle, Loader2, Plus, Video, Package, Truck, Trash2, CreditCard,
-  ChevronLeft, ChevronRight, FileText, Download, Banknote, Check, MapPin, Headphones, RotateCcw
+  ChevronLeft, ChevronRight, FileText, Download, Banknote, Check, MapPin, Headphones, RotateCcw, Eye, CalendarDays, RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  APPOINTMENT_STATUS_TABS,
+  APPOINTMENT_DATE_TABS,
+  getEffectiveAppointmentStatus,
+  matchesAppointmentStatus,
+  matchesAppointmentDate,
+  getStatusCounts,
+  getDateCounts,
+} from '../utils/appointmentFilters';
 import './UserDashboard.css';
 import './MyOrders.css';
 import './PharmacyPage.css';
@@ -24,6 +33,7 @@ const STATUS_CONFIG = {
   pending: { color: 'blue', label: 'Pending', dot: '#3b82f6' },
   confirmed: { color: 'teal', label: 'Confirmed', dot: '#0d9488' },
   completed: { color: 'green', label: 'Completed', dot: '#10b981' },
+  expired: { color: 'amber', label: 'Expired', dot: '#d97706' },
   cancelled: { color: 'rose', label: 'Cancelled', dot: '#f43f5e' },
   rejected: { color: 'orange', label: 'Rejected', dot: '#f97316' },
 };
@@ -93,6 +103,9 @@ const UserDashboard = () => {
   const [patientLoading, setPatientLoading] = useState(false);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [showProfilePicModal, setShowProfilePicModal] = useState(false);
+  const photoInputRef = React.useRef(null);
 
   /* ── Prescription Modal State ── */
   const [patientPrescriptions, setPatientPrescriptions] = useState([]);
@@ -107,6 +120,8 @@ const UserDashboard = () => {
 
   /* ── Follow-up Request Modal State ── */
   const [userApptFilter, setUserApptFilter] = useState('all');
+  const [userDateFilter, setUserDateFilter] = useState('');
+  const [userDatePreset, setUserDatePreset] = useState('');
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [followUpAppt, setFollowUpAppt] = useState(null);
   const [followUpForm, setFollowUpForm] = useState({
@@ -525,10 +540,10 @@ const UserDashboard = () => {
   }, [navigate]);
 
   /* ── fetch appointments ── */
-  const fetchAppointments = useCallback(async () => {
+  const fetchAppointments = useCallback(async (isPolling = false) => {
     const token = getToken();
     if (!token) return;
-    setApptLoading(true);
+    if (!isPolling) setApptLoading(true);
     try {
       const res = await fetch(`${API}/appointment/my`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -541,7 +556,7 @@ const UserDashboard = () => {
         setAppointments(sorted);
       }
     } catch { /* silent */ }
-    finally { setApptLoading(false); }
+    finally { if (!isPolling) setApptLoading(false); }
   }, []);
 
   /* ── fetch patients ── */
@@ -571,6 +586,42 @@ const UserDashboard = () => {
       if (res.ok) setUserProfile(data.user);
     } catch { /* silent */ }
   }, []);
+
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast.error('Please select an image file'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error('Image must be less than 5MB'); return; }
+
+    setPhotoUploading(true);
+    const token = getToken();
+    const formData = new FormData();
+    formData.append('profile_img', file);
+
+    try {
+      const res = await fetch(`${API}/user/update`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success('Profile picture updated successfully!');
+        if (data.updatedUser) {
+          setUserProfile(data.updatedUser);
+        } else {
+          fetchProfile();
+        }
+      } else {
+        toast.error(data.message || 'Failed to upload picture');
+      }
+    } catch {
+      toast.error('Error updating profile picture');
+    } finally {
+      setPhotoUploading(false);
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  };
 
   const fetchOrders = useCallback(async () => {
     const token = getToken();
@@ -653,6 +704,10 @@ const UserDashboard = () => {
     fetchOrders();
     fetchMyPatientPrescriptions();
 
+    const pollInterval = setInterval(() => {
+      fetchAppointments(true);
+    }, 5000);
+
     const handleResize = () => {
       if (window.innerWidth <= 1024) {
         setSidebarCollapsed(true);
@@ -660,7 +715,10 @@ const UserDashboard = () => {
     };
     handleResize();
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      clearInterval(pollInterval);
+      window.removeEventListener('resize', handleResize);
+    };
   }, [fetchAppointments, fetchPatients, fetchProfile, fetchOrders, fetchMyPatientPrescriptions]);
 
   /* refresh after booking */
@@ -906,7 +964,7 @@ const UserDashboard = () => {
     { icon: <CalendarCheck size={20} />, label: 'Book Appointment', desc: 'Schedule with a doctor', action: () => setIsBookModalOpen(true), color: 'teal' },
     { icon: <Stethoscope size={20} />, label: 'Find Doctors', desc: 'Browse specialists', to: '/doctors', color: 'blue' },
     { icon: <Pill size={20} />, label: 'Order Medicine', desc: 'From our pharmacy', to: '/pharmacy', color: 'purple' },
-    { icon: <ShieldCheck size={20} />, label: 'Health Records', desc: 'View your history', action: () => setView(VIEWS.RECORDS), color: 'green' },
+    { icon: <ShieldCheck size={20} />, label: 'Health Records', desc: 'View your history', action: () => setView(VIEWS.APPOINTMENTS), color: 'green' },
   ];
 
   /* ── helpers ── */
@@ -1136,10 +1194,6 @@ Verification Status: Digitally Verified Medical Record
             <div className="ud-date">
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
             </div>
-            <button className="ud-notif-btn" aria-label="Notifications">
-              <Bell size={19} />
-              {pendingAppts > 0 && <span className="ud-notif-dot" />}
-            </button>
             <div
               className="ud-avatar"
               onClick={() => setView(VIEWS.PROFILE)}
@@ -1311,28 +1365,92 @@ Verification Status: Digitally Verified Medical Record
               </button>
             </div>
 
-            {/* Status Filter Tabs */}
-            <div className="ud-appt-filter-tabs">
-              {[
-                { key: 'all', label: 'All', count: appointments.length },
-                { key: 'pending', label: 'Pending', count: appointments.filter(a => a.status === 'pending').length },
-                { key: 'confirmed', label: 'Confirmed', count: appointments.filter(a => a.status === 'confirmed').length },
-                { key: 'completed', label: 'Completed', count: appointments.filter(a => a.status === 'completed').length },
-                { key: 'follow_up', label: 'Follow-up', count: appointments.filter(a => a.follow_up_date || (a.follow_up_status && a.follow_up_status !== 'none')).length },
-                { key: 'cancelled', label: 'Cancelled', count: appointments.filter(a => a.status === 'cancelled' || a.status === 'rejected' || a.status === 'expired').length },
-              ].map(tab => (
-                <button
-                  key={tab.key}
-                  onClick={() => setUserApptFilter(tab.key)}
-                  className={`ud-appt-filter-btn${userApptFilter === tab.key ? ' active' : ''}`}
-                >
-                  <span>{tab.label}</span>
-                  <span className="ud-appt-filter-count">
-                    {tab.count}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {/* Status (8 columns) & Date (4 columns) Filter Controls */}
+            {(() => {
+              const userStatusCounts = getStatusCounts(appointments, nowTime);
+              const userDateCounts = getDateCounts(appointments, userApptFilter, nowTime);
+              const hasActiveUserFilters = Boolean(userApptFilter !== 'all' || userDateFilter || userDatePreset);
+
+              return (
+                <div className="ud-appt-filters-wrap">
+                  <div className="ud-appt-filter-tabs">
+                    {APPOINTMENT_STATUS_TABS.map(tab => (
+                      <button
+                        key={tab.key}
+                        onClick={() => setUserApptFilter(tab.key)}
+                        className={`ud-appt-filter-btn${userApptFilter === tab.key ? ' active' : ''}`}
+                      >
+                        <span>{tab.label}</span>
+                        <span className="ud-appt-filter-count">
+                          {userStatusCounts[tab.key] || 0}
+                        </span>
+                      </button>
+                    ))}
+                    {hasActiveUserFilters && (
+                      <button
+                        type="button"
+                        className="ud-appt-reset-btn"
+                        onClick={() => {
+                          setUserApptFilter('all');
+                          setUserDateFilter('');
+                          setUserDatePreset('');
+                        }}
+                      >
+                        <RefreshCw size={13} /> Reset
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Date Filter Columns: Calendar, Today, Upcoming, History */}
+                  <div className="ud-appt-date-bar">
+                    <div className="ud-date-input-wrap">
+                      <CalendarDays size={15} className="ud-date-icon" />
+                      <input
+                        type="date"
+                        value={userDateFilter}
+                        onChange={(e) => {
+                          setUserDateFilter(e.target.value);
+                          if (e.target.value) setUserDatePreset('');
+                        }}
+                        className="ud-date-input"
+                        aria-label="Filter appointments by calendar date"
+                        title="Select calendar date"
+                      />
+                      {userDateFilter && (
+                        <button
+                          type="button"
+                          className="ud-date-clear-btn"
+                          onClick={() => setUserDateFilter('')}
+                          title="Clear selected date"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="ud-date-presets">
+                      {APPOINTMENT_DATE_TABS.map(tab => {
+                        const isActive = userDatePreset === tab.key && !userDateFilter;
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            className={`ud-date-pill${isActive ? ' active' : ''}`}
+                            onClick={() => {
+                              setUserDateFilter('');
+                              setUserDatePreset(prev => (prev === tab.key ? '' : tab.key));
+                            }}
+                          >
+                            <span>{tab.label}</span>
+                            <span className="ud-date-count">{userDateCounts[tab.key] || 0}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="ud-section-body">
               {apptLoading ? (
@@ -1350,24 +1468,39 @@ Verification Status: Digitally Verified Medical Record
                     <Plus size={16} /> Book Appointment
                   </button>
                 </div>
-              ) : (
+              ) : (() => {
+                const filteredUserAppointments = appointments.filter(appt =>
+                  matchesAppointmentStatus(appt, userApptFilter, nowTime) &&
+                  matchesAppointmentDate(appt, { selectedDate: userDateFilter, datePreset: userDatePreset }, nowTime)
+                );
+
+                if (filteredUserAppointments.length === 0) {
+                  return (
+                    <div style={{ textAlign: 'center', color: '#94a3b8', padding: '3rem' }}>
+                      <CalendarCheck size={52} style={{ marginBottom: '1rem', opacity: 0.35 }} />
+                      <h3 style={{ color: '#374151', marginBottom: '0.5rem' }}>No matching appointments found</h3>
+                      <p style={{ marginBottom: '1.25rem' }}>No appointments match the selected status or date filter.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserApptFilter('all');
+                          setUserDateFilter('');
+                          setUserDatePreset('');
+                        }}
+                        style={{ background: '#0d9488', color: '#fff', border: 'none', borderRadius: '10px', padding: '10px 20px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Clear Filters
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
                 <div className="ud-appt-list">
-                  {appointments
-                    .filter(appt => {
-                      if (userApptFilter === 'follow_up') {
-                        return appt.follow_up_date || (appt.follow_up_status && appt.follow_up_status !== 'none');
-                      }
-                      if (userApptFilter === 'cancelled') {
-                        return ['cancelled', 'rejected', 'expired'].includes(appt.status);
-                      }
-                      if (userApptFilter !== 'all') {
-                        return appt.status === userApptFilter;
-                      }
-                      return true;
-                    })
-                    .map((appt) => {
-                    const cfg = STATUS_CONFIG[appt.status] || STATUS_CONFIG.pending;
-                    const canCancel = (appt.status === 'pending' || appt.status === 'confirmed') && appt.payment_status !== 'paid';
+                  {filteredUserAppointments.map((appt) => {
+                    const effStatus = getEffectiveAppointmentStatus(appt, nowTime);
+                    const cfg = STATUS_CONFIG[effStatus] || STATUS_CONFIG.pending;
+                    const canCancel = (effStatus === 'pending' || effStatus === 'confirmed') && appt.payment_status !== 'paid';
                     const hasFollowUp = Boolean(appt.follow_up_date || appt.assigned_follow_up_date || (appt.follow_up_status && appt.follow_up_status !== 'none'));
                     const effFollowUpStatus = getEffectiveFollowUpStatus(appt);
                     const effFollowUpReason = getEffectiveFollowUpExpireReason(appt);
@@ -1376,13 +1509,13 @@ Verification Status: Digitally Verified Medical Record
 
                     const hasNoticeBadge = appt.refund_status === 'refunded' ||
                       (appt.payment_status === 'paid' && appt.refund_status === 'pending') ||
-                      (appt.status === 'expired' && appt.refund_status === 'not_applicable') ||
+                      (effStatus === 'expired' && appt.refund_status === 'not_applicable') ||
                       (appt.payment_status === 'paid');
 
-                    const hasActionButtons = (appt.status === 'confirmed' && appt.payment_status !== 'paid' && appt.consultation_fee) ||
-                      (appt.status === 'confirmed' && appt.payment_status === 'paid' && appt.consult_mode === 'online' && !appt.meet_time_end) ||
-                      ((appt.status === 'confirmed' || appt.status === 'completed') && appt.payment_status === 'paid' && (appt.consult_mode === 'offline' || appt.consult_mode !== 'online')) ||
-                      (appt.status === 'completed') ||
+                    const hasActionButtons = (effStatus === 'confirmed' && appt.payment_status !== 'paid' && appt.consultation_fee) ||
+                      (effStatus === 'confirmed' && appt.payment_status === 'paid' && appt.consult_mode === 'online' && !appt.meet_time_end) ||
+                      ((effStatus === 'confirmed' || effStatus === 'completed') && appt.payment_status === 'paid' && (appt.consult_mode === 'offline' || appt.consult_mode !== 'online')) ||
+                      (effStatus === 'completed') ||
                       canCancel;
 
                     const showActionsBar = hasNoticeBadge || hasActionButtons;
@@ -1473,7 +1606,7 @@ Verification Status: Digitally Verified Medical Record
                                 <span className="ud-appt-notice-badge" style={{ background: '#fff7ed', border: '1.5px solid #fed7aa', color: '#c2410c' }}>
                                   <Clock size={13} /> 100% Refund Pending by Doctor
                                 </span>
-                              ) : appt.status === 'expired' && appt.refund_status === 'not_applicable' ? (
+                              ) : effStatus === 'expired' && appt.refund_status === 'not_applicable' ? (
                                 <span className="ud-appt-notice-badge" style={{ background: '#fef2f2', border: '1.5px solid #fecaca', color: '#dc2626' }}>
                                   <XCircle size={13} /> Expired (No Refund - Patient No-Show)
                                 </span>
@@ -1486,7 +1619,7 @@ Verification Status: Digitally Verified Medical Record
 
                             <div className="ud-appt-btns-right">
                               {/* Pay Now button — only for confirmed + unpaid */}
-                              {appt.status === 'confirmed' && appt.payment_status !== 'paid' && appt.consultation_fee && (
+                              {effStatus === 'confirmed' && appt.payment_status !== 'paid' && appt.consultation_fee && (
                                 <button
                                   onClick={() => openPaymentModal(appt)}
                                   className="ud-appt-action-btn"
@@ -1496,7 +1629,7 @@ Verification Status: Digitally Verified Medical Record
                                 </button>
                               )}
 
-                              {appt.status === 'confirmed' && appt.payment_status === 'paid' && appt.consult_mode === 'online' && !appt.meet_time_end && (
+                              {effStatus === 'confirmed' && appt.payment_status === 'paid' && appt.consult_mode === 'online' && !appt.meet_time_end && (
                                 isBeforeScheduledTime(appt) ? (
                                   <button
                                     disabled={true}
@@ -1527,7 +1660,7 @@ Verification Status: Digitally Verified Medical Record
                                 )
                               )}
 
-                              {(appt.status === 'confirmed' || appt.status === 'completed') && appt.payment_status === 'paid' && (appt.consult_mode === 'offline' || appt.consult_mode !== 'online') && (
+                              {(effStatus === 'confirmed' || effStatus === 'completed') && appt.payment_status === 'paid' && (appt.consult_mode === 'offline' || appt.consult_mode !== 'online') && (
                                 <button
                                   onClick={() => openDoctorMapModal(appt)}
                                   className="ud-appt-action-btn"
@@ -1543,7 +1676,7 @@ Verification Status: Digitally Verified Medical Record
                               )}
 
                               {/* Completed Consultation Prescription Actions */}
-                              {appt.status === 'completed' && (
+                              {effStatus === 'completed' && (
                                 (patientPrescriptions.some(p => (p.appointment_id?._id || p.appointment_id) === appt._id) || appt.prescription_added) ? (
                                   <button
                                     onClick={() => handleViewPrescription(appt._id)}
@@ -1838,7 +1971,8 @@ Verification Status: Digitally Verified Medical Record
                     );
                   })}
                 </div>
-              )}
+                );
+              })()}
             </div>
           </section>
         )}
@@ -1979,8 +2113,99 @@ Verification Status: Digitally Verified Medical Record
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   {/* Avatar row */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                    <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'linear-gradient(135deg,#10b981,#0d9488)', color: '#fff', fontSize: 28, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 20px rgba(13,148,136,0.3)' }}>
-                      {userProfile.first_name?.[0]?.toUpperCase()}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ position: 'relative', width: 92, height: 92, flexShrink: 0 }}>
+                        {userProfile.profile_img ? (
+                          <img
+                            src={userProfile.profile_img}
+                            alt="User Profile"
+                            style={{
+                              width: '100%', height: '100%', borderRadius: '50%',
+                              objectFit: 'cover', border: '3.5px solid #0d9488',
+                              boxShadow: '0 8px 24px rgba(13, 148, 136, 0.3)'
+                            }}
+                          />
+                        ) : (
+                          <div style={{
+                            width: '100%', height: '100%', borderRadius: '50%',
+                            background: 'linear-gradient(135deg, #10b981, #0d9488)',
+                            color: '#fff', fontSize: 36, fontWeight: 800,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            boxShadow: '0 8px 24px rgba(13, 148, 136, 0.3)'
+                          }}>
+                            {userProfile.first_name?.[0]?.toUpperCase()}
+                          </div>
+                        )}
+
+                        {/* Dynamic + (Plus) overlay badge button for uploading/updating picture */}
+                        <button
+                          type="button"
+                          onClick={() => photoInputRef.current?.click()}
+                          title="Click to upload or update profile photo"
+                          disabled={photoUploading}
+                          style={{
+                            position: 'absolute',
+                            bottom: 2,
+                            right: 2,
+                            width: 32,
+                            height: 32,
+                            borderRadius: '50%',
+                            background: '#0d9488',
+                            color: '#ffffff',
+                            border: '2.5px solid #ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            boxShadow: '0 4px 10px rgba(0,0,0,0.25)',
+                            transition: 'all 0.15s ease-in-out',
+                          }}
+                          onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                          onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                        >
+                          {photoUploading ? (
+                            <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                          ) : (
+                            <Plus size={16} strokeWidth={3} />
+                          )}
+                        </button>
+                        <input
+                          type="file"
+                          ref={photoInputRef}
+                          accept="image/*"
+                          onChange={handlePhotoChange}
+                          style={{ display: 'none' }}
+                        />
+                      </div>
+
+                      {/* View Profile Picture Button */}
+                      {userProfile.profile_img && (
+                        <button
+                          type="button"
+                          onClick={() => setShowProfilePicModal(true)}
+                          title="View full profile picture"
+                          style={{
+                            padding: '5px 14px',
+                            borderRadius: '8px',
+                            background: 'linear-gradient(135deg, #0d9488, #10b981)',
+                            color: '#ffffff',
+                            border: 'none',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            boxShadow: '0 2px 8px rgba(13,148,136,0.3)',
+                            transition: 'all 0.15s ease-in-out',
+                            whiteSpace: 'nowrap'
+                          }}
+                          onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(13,148,136,0.4)'; }}
+                          onMouseOut={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(13,148,136,0.3)'; }}
+                        >
+                          <Eye size={14} /> View Photo
+                        </button>
+                      )}
                     </div>
                     <div>
                       <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
@@ -2000,7 +2225,6 @@ Verification Status: Digitally Verified Medical Record
                       { label: 'Address', value: userProfile.address || '—' },
                       { label: 'Account Status', value: userProfile.status || 'active' },
                       { label: 'Member Since', value: formatDate(userProfile.createdAt) },
-                      { label: 'Last Login', value: userProfile.last_login ? formatDate(userProfile.last_login) : '—' },
                     ].map((row) => (
                       <div key={row.label} style={{ background: '#f8fafc', borderRadius: '10px', padding: '0.85rem 1.1rem', border: '1px solid #e2e8f0' }}>
                         <div style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>{row.label}</div>
@@ -2551,6 +2775,77 @@ Verification Status: Digitally Verified Medical Record
         STATUS_CONFIG={ORDER_STATUS_CONFIG}
         TRACKING_STEPS={TRACKING_STEPS}
       />
+
+      {/* ==================== VIEW PROFILE PICTURE MODAL ==================== */}
+      {showProfilePicModal && userProfile?.profile_img && (
+        <div
+          onClick={() => setShowProfilePicModal(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100vw',
+            height: '100vh',
+            background: 'rgba(0, 0, 0, 0.85)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backdropFilter: 'blur(8px)',
+            cursor: 'pointer',
+            animation: 'fadeIn 0.2s ease-out'
+          }}
+        >
+          <button
+            onClick={() => setShowProfilePicModal(false)}
+            style={{
+              position: 'absolute',
+              top: 20,
+              right: 24,
+              background: 'rgba(255,255,255,0.15)',
+              border: '1px solid rgba(255,255,255,0.25)',
+              borderRadius: '50%',
+              width: 40,
+              height: 40,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: '#ffffff',
+              transition: 'all 0.15s'
+            }}
+            onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.3)'}
+            onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.15)'}
+          >
+            <X size={20} />
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '1rem'
+            }}
+          >
+            <img
+              src={userProfile.profile_img}
+              alt="User Profile Picture"
+              style={{
+                maxWidth: '90vw',
+                maxHeight: '80vh',
+                borderRadius: '16px',
+                objectFit: 'contain',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                border: '3px solid rgba(255,255,255,0.15)',
+              }}
+            />
+            <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: 700, margin: 0 }}>
+              {userProfile.first_name} {userProfile.last_name} &bull; Profile Picture
+            </p>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }

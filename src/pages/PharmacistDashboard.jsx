@@ -5,9 +5,18 @@ import {
   AlertCircle, Loader2, Users, Check, Pill, Edit3, Lock, Plus, Search, Package,
   ShoppingCart, X, Building2, Phone, Award, FileCheck, MapPin, Calendar,
   AlertTriangle, Eye, EyeOff, RefreshCw, FileText, Stethoscope, Tag, Percent, ChevronLeft, ChevronRight, Download, CreditCard, Banknote, Video,
-  Edit, Upload, Image as ImageIcon
+  Edit, Upload, Image as ImageIcon, CalendarDays
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  APPOINTMENT_STATUS_TABS,
+  APPOINTMENT_DATE_TABS,
+  getEffectiveAppointmentStatus,
+  matchesAppointmentStatus,
+  matchesAppointmentDate,
+  getStatusCounts,
+  getDateCounts,
+} from '../utils/appointmentFilters';
 import './PharmacistDashboard.css';
 import DoctorLocationMapModal from '../components/DoctorLocationMapModal';
 
@@ -83,7 +92,8 @@ const PharmacistDashboard = () => {
   const [appointments, setAppointments] = useState([]);
   const [apptLoading, setApptLoading] = useState(false);
   const [apptFilter, setApptFilter] = useState('all');
-  const [apptTimeFilter, setApptTimeFilter] = useState('all'); // 'all', 'today', 'upcoming', 'past'
+  const [apptTimeFilter, setApptTimeFilter] = useState(''); // '', 'today', 'upcoming', 'history'
+  const [apptDateFilter, setApptDateFilter] = useState('');
   const [apptSearch, setApptSearch] = useState('');
 
   // Booked Slots state for dynamic slot availability
@@ -1536,45 +1546,19 @@ Verification Status: Digitally Verified Medical Record
 
   // Get effective status considering real-time expiration
   const getEffectiveStatus = useCallback((a) => {
-    const st = (a?.status || 'pending').toLowerCase().trim();
-    if (['cancelled', 'completed', 'rejected', 'expired'].includes(st)) return st;
-
-    const isPending = st === 'pending';
-    const isConfirmedUnpaid = st === 'confirmed' && (a?.payment_status || 'pending').toLowerCase() !== 'paid';
-
-    if ((isPending || isConfirmedUnpaid) && a?.appointment_date && a?.appointment_time) {
-      const d = new Date(a.appointment_date);
-      const [h, m] = (a.appointment_time || '00:00').split(':').map(Number);
-      d.setHours(h || 0, m || 0, 0, 0);
-      if (d <= nowTime) return 'expired';
-    }
-    return st;
+    return getEffectiveAppointmentStatus(a, nowTime);
   }, [nowTime]);
+
+  const apptStatusCounts = getStatusCounts(appointments, nowTime);
+  const apptDateCounts = getDateCounts(appointments, apptFilter, nowTime);
 
   // Filtered Pharmacist Appointments — dynamic search across Doctor Name, Specialization, Dept, Disease, ID, Patient
   const filteredAppointments = appointments.filter(a => {
     // 1. Status Filter
-    const apptStatus = getEffectiveStatus(a);
-    const filterStatus = (apptFilter || 'all').toLowerCase().trim();
-    if (filterStatus === 'follow_up') {
-      if (!a.follow_up_date && (!a.follow_up_status || a.follow_up_status === 'none')) {
-        return false;
-      }
-    } else if (filterStatus !== 'all' && apptStatus !== filterStatus) {
-      return false;
-    }
+    if (!matchesAppointmentStatus(a, apptFilter, nowTime)) return false;
 
-    // 2. Time Filter (Today, Upcoming, Past)
-    if (apptTimeFilter !== 'all') {
-      const isToday = isSameDay(a.appointment_date, new Date());
-      const apptDateObj = new Date(a.appointment_date);
-      const todayObj = new Date();
-      todayObj.setHours(0, 0, 0, 0);
-
-      if (apptTimeFilter === 'today' && !isToday) return false;
-      if (apptTimeFilter === 'upcoming' && apptDateObj < todayObj && !isToday) return false;
-      if (apptTimeFilter === 'past' && apptDateObj >= todayObj && !isToday) return false;
-    }
+    // 2. Date Filter (Calendar, Today, Upcoming, History)
+    if (!matchesAppointmentDate(a, { selectedDate: apptDateFilter, datePreset: apptTimeFilter }, nowTime)) return false;
 
     // 3. Search Query Filter
     if (!apptSearch || !apptSearch.trim()) return true;
@@ -2049,9 +2033,9 @@ Verification Status: Digitally Verified Medical Record
                   )}
                 </div>
 
-                {(apptSearch || apptFilter !== 'all' || apptTimeFilter !== 'all') && (
+                {(apptSearch || apptFilter !== 'all' || apptTimeFilter || apptDateFilter) && (
                   <button
-                    onClick={() => { setApptSearch(''); setApptFilter('all'); setApptTimeFilter('all'); }}
+                    onClick={() => { setApptSearch(''); setApptFilter('all'); setApptTimeFilter(''); setApptDateFilter(''); }}
                     style={{ padding: '8px 14px', borderRadius: 8, background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
                   >
                     <X size={13} /> Reset Filters
@@ -2059,87 +2043,123 @@ Verification Status: Digitally Verified Medical Record
                 )}
               </div>
 
-              {/* Status Filter Pills & Date Filter Pills Tabs */}
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }}>
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#475569', marginRight: 4 }}>Status:</span>
-                  {[
-                    { key: 'all', label: 'All', count: appointments.length, color: '#0d9488' },
-                    { key: 'pending', label: 'Pending', count: appointments.filter(a => getEffectiveStatus(a) === 'pending').length, color: '#3b82f6' },
-                    { key: 'confirmed', label: 'Confirmed', count: appointments.filter(a => getEffectiveStatus(a) === 'confirmed').length, color: '#0d9488' },
-                    { key: 'completed', label: 'Completed', count: appointments.filter(a => getEffectiveStatus(a) === 'completed').length, color: '#10b981' },
-                    { key: 'follow_up', label: 'Follow-up', count: appointments.filter(a => a.follow_up_date || (a.follow_up_status && a.follow_up_status !== 'none')).length, color: '#8b5cf6' },
-                    { key: 'expired', label: 'Expired', count: appointments.filter(a => getEffectiveStatus(a) === 'expired').length, color: '#d97706' },
-                    { key: 'cancelled', label: 'Cancelled', count: appointments.filter(a => getEffectiveStatus(a) === 'cancelled').length, color: '#f43f5e' },
-                    { key: 'rejected', label: 'Rejected', count: appointments.filter(a => getEffectiveStatus(a) === 'rejected').length, color: '#f97316' }
-                  ].map(tab => {
-                    const isActive = apptFilter.toLowerCase() === tab.key;
-                    return (
-                      <button
-                        key={tab.key}
-                        onClick={() => setApptFilter(tab.key)}
-                        style={{
-                          padding: '5px 12px',
-                          borderRadius: '20px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          border: `1.5px solid ${isActive ? tab.color : '#cbd5e1'}`,
-                          background: isActive ? tab.color : '#ffffff',
-                          color: isActive ? '#ffffff' : '#475569',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease-in-out',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          boxShadow: isActive ? `0 2px 8px ${tab.color}40` : 'none'
-                        }}
-                      >
-                        <span>{tab.label}</span>
-                        <span style={{
-                          background: isActive ? 'rgba(255,255,255,0.25)' : '#f1f5f9',
-                          color: isActive ? '#ffffff' : '#64748b',
-                          padding: '1px 6px',
-                          borderRadius: '10px',
-                          fontSize: '11px',
-                          fontWeight: 800
-                        }}>
-                          {tab.count}
-                        </span>
-                      </button>
-                    );
-                  })}
+              {/* Status Filter Pills (8 columns) */}
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }}>
+                {APPOINTMENT_STATUS_TABS.map(tab => {
+                  const isActive = apptFilter.toLowerCase() === tab.key;
+                  const count = apptStatusCounts[tab.key] || 0;
+                  return (
+                    <button
+                      key={tab.key}
+                      onClick={() => setApptFilter(tab.key)}
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: '20px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        border: `1.5px solid ${isActive ? tab.color : '#cbd5e1'}`,
+                        background: isActive ? tab.color : '#ffffff',
+                        color: isActive ? '#ffffff' : '#475569',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease-in-out',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        boxShadow: isActive ? `0 2px 8px ${tab.color}40` : 'none'
+                      }}
+                    >
+                      <span>{tab.label}</span>
+                      <span style={{
+                        background: isActive ? 'rgba(255,255,255,0.25)' : '#f1f5f9',
+                        color: isActive ? '#ffffff' : '#64748b',
+                        padding: '1px 6px',
+                        borderRadius: '10px',
+                        fontSize: '11px',
+                        fontWeight: 800
+                      }}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Date Columns below Status (Calendar, Today, Upcoming, History) */}
+              <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }}>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <CalendarDays size={15} style={{ position: 'absolute', left: 10, color: '#0d9488', pointerEvents: 'none' }} />
+                  <input
+                    type="date"
+                    value={apptDateFilter}
+                    onChange={(e) => {
+                      setApptDateFilter(e.target.value);
+                      if (e.target.value) setApptTimeFilter('');
+                    }}
+                    aria-label="Filter consultations by calendar date"
+                    title="Select calendar date"
+                    style={{
+                      padding: '6px 28px 6px 32px',
+                      borderRadius: '8px',
+                      border: '1.5px solid #cbd5e1',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      background: '#ffffff',
+                      outline: 'none',
+                      cursor: 'pointer'
+                    }}
+                  />
+                  {apptDateFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setApptDateFilter('')}
+                      title="Clear calendar date"
+                      style={{ position: 'absolute', right: 8, background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', padding: 0 }}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#475569', marginRight: 4 }}>Date:</span>
-                  {[
-                    { key: 'all', label: 'All Dates' },
-                    { key: 'today', label: 'Today' },
-                    { key: 'upcoming', label: 'Upcoming' },
-                    { key: 'past', label: 'Past / History' }
-                  ].map(tab => {
-                    const isActive = apptTimeFilter === tab.key;
-                    return (
-                      <button
-                        key={tab.key}
-                        onClick={() => setApptTimeFilter(tab.key)}
-                        style={{
-                          padding: '5px 12px',
-                          borderRadius: '8px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          border: `1.5px solid ${isActive ? '#0f766e' : '#cbd5e1'}`,
-                          background: isActive ? '#0f766e' : '#ffffff',
-                          color: isActive ? '#ffffff' : '#475569',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s'
-                        }}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                {APPOINTMENT_DATE_TABS.map(tab => {
+                  const isActive = apptTimeFilter === tab.key && !apptDateFilter;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setApptDateFilter('');
+                        setApptTimeFilter(prev => (prev === tab.key ? '' : tab.key));
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        border: `1.5px solid ${isActive ? '#0f766e' : '#cbd5e1'}`,
+                        background: isActive ? '#0f766e' : '#ffffff',
+                        color: isActive ? '#ffffff' : '#475569',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <span>{tab.label}</span>
+                      <span style={{
+                        background: isActive ? 'rgba(255,255,255,0.25)' : '#f1f5f9',
+                        color: isActive ? '#ffffff' : '#64748b',
+                        padding: '1px 6px',
+                        borderRadius: '10px',
+                        fontSize: '11px',
+                        fontWeight: 800
+                      }}>
+                        {apptDateCounts[tab.key] || 0}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -2153,15 +2173,15 @@ Verification Status: Digitally Verified Medical Record
                 <div style={{ textAlign: 'center', color: '#94a3b8', padding: '3rem', background: '#fff', borderRadius: '12px', border: '1px dashed #cbd5e1' }}>
                   <Stethoscope size={60} style={{ marginBottom: '1rem', opacity: 0.3 }} />
                   <h3 style={{ color: '#374151', marginBottom: '0.5rem' }}>
-                    {apptSearch || apptFilter !== 'all' ? 'No matching doctor consultations' : 'No doctor consultations found'}
+                    {apptSearch || apptFilter !== 'all' || apptTimeFilter || apptDateFilter ? 'No matching doctor consultations' : 'No doctor consultations found'}
                   </h3>
                   <p style={{ fontSize: 14, color: '#64748b', marginBottom: '1rem' }}>
-                    {apptSearch || apptFilter !== 'all'
-                      ? 'Try clearing your search query or switching status tabs.'
+                    {apptSearch || apptFilter !== 'all' || apptTimeFilter || apptDateFilter
+                      ? 'Try clearing your search query or switching status/date filters.'
                       : 'Book a doctor appointment whenever you need a medical consultation.'}
                   </p>
-                  {apptSearch || apptFilter !== 'all' ? (
-                    <button onClick={() => { setApptSearch(''); setApptFilter('all'); }} className="pd-btn-secondary" style={{ fontSize: 13 }}>
+                  {apptSearch || apptFilter !== 'all' || apptTimeFilter || apptDateFilter ? (
+                    <button onClick={() => { setApptSearch(''); setApptFilter('all'); setApptTimeFilter(''); setApptDateFilter(''); }} className="pd-btn-secondary" style={{ fontSize: 13 }}>
                       Clear Search & Filters
                     </button>
                   ) : (

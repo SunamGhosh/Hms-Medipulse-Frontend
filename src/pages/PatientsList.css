@@ -344,6 +344,15 @@
   gap: 10px;
 }
 .pl-user-email { font-size: 13px; color: #64748b; font-weight: 500; }
+.pl-user-last-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+  margin-top: 2px;
+}
 
 /* Verified chip next to user name */
 .pl-verified-chip {

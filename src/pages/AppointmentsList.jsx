@@ -1,6 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { Search, X, CalendarDays, Filter, RefreshCw } from 'lucide-react';
+import { Search, X, CalendarDays, RefreshCw } from 'lucide-react';
+import {
+  APPOINTMENT_STATUS_TABS,
+  APPOINTMENT_DATE_TABS,
+  getEffectiveAppointmentStatus,
+  matchesAppointmentStatus,
+  matchesAppointmentDate,
+  getStatusCounts,
+  getDateCounts,
+} from '../utils/appointmentFilters';
 import './AppointmentsList.css';
 
 const AppointmentsList = () => {
@@ -9,9 +18,12 @@ const AppointmentsList = () => {
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedDate, setSelectedDate] = useState('');
+  const [datePreset, setDatePreset] = useState('');
+  const [nowTime, setNowTime] = useState(() => new Date());
 
-  const fetchAppointments = async () => {
-    setLoading(true);
+  const fetchAppointments = useCallback(async (isPolling = false) => {
+    if (!isPolling) setLoading(true);
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`${import.meta.env.VITE_URL}/appointment/adminAll`, {
@@ -20,19 +32,26 @@ const AppointmentsList = () => {
       const data = await response.json();
       if (response.ok) {
         setAppointments(data.appointments || []);
-      } else {
+        setError('');
+      } else if (!isPolling) {
         setError(data.message || 'Failed to fetch appointments');
       }
     } catch (err) {
-      setError(err.message);
+      if (!isPolling) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!isPolling) setLoading(false);
     }
-  };
-
-  useEffect(() => { 
-    fetchAppointments(); 
   }, []);
+
+  useEffect(() => {
+    fetchAppointments(false);
+    const pollInterval = setInterval(() => fetchAppointments(true), 5000);
+    const clockInterval = setInterval(() => setNowTime(new Date()), 5000);
+    return () => {
+      clearInterval(pollInterval);
+      clearInterval(clockInterval);
+    };
+  }, [fetchAppointments]);
 
   const handleCancel = async (id) => {
     if (!window.confirm("Cancel this appointment?")) return;
@@ -61,34 +80,24 @@ const AppointmentsList = () => {
   const patientName = (a) => a.patient_id?.first_name ? `${a.patient_id.first_name} ${a.patient_id.last_name}` : '—';
   const bookedBy = (a) => a.booked_by?.first_name ? `${a.booked_by.first_name} ${a.booked_by.last_name}` : '—';
 
-  // Count helper
-  const getCount = (key) => {
-    if (key === 'all') return appointments.length;
-    if (key === 'follow_up') return appointments.filter(a => a.follow_up_date || (a.follow_up_status && a.follow_up_status !== 'none')).length;
-    return appointments.filter(a => (a.status || '').toLowerCase() === key).length;
-  };
+  const statusCounts = getStatusCounts(appointments, nowTime);
+  const dateCounts = getDateCounts(appointments, statusFilter, nowTime);
 
-  const statusOptions = [
-    { key: 'all', label: 'All', count: getCount('all') },
-    { key: 'pending', label: 'Pending', count: getCount('pending') },
-    { key: 'confirmed', label: 'Confirmed', count: getCount('confirmed') },
-    { key: 'completed', label: 'Completed', count: getCount('completed') },
-    { key: 'follow_up', label: 'Follow-up', count: getCount('follow_up') },
-    { key: 'expired', label: 'Expired', count: getCount('expired') },
-    { key: 'cancelled', label: 'Cancelled', count: getCount('cancelled') },
-    { key: 'rejected', label: 'Rejected', count: getCount('rejected') },
-  ];
+  const statusOptions = APPOINTMENT_STATUS_TABS.map(tab => ({
+    key: tab.key,
+    label: tab.label,
+    count: statusCounts[tab.key] || 0,
+  }));
 
   // Filtering Logic
   const filteredAppointments = appointments.filter(app => {
     // 1. Status Filter
-    if (statusFilter === 'follow_up') {
-      if (!app.follow_up_date && (!app.follow_up_status || app.follow_up_status === 'none')) return false;
-    } else if (statusFilter !== 'all') {
-      if ((app.status || '').toLowerCase() !== statusFilter) return false;
-    }
+    if (!matchesAppointmentStatus(app, statusFilter, nowTime)) return false;
 
-    // 2. Search Filter (Doctor or Patient)
+    // 2. Date Filter (Calendar, Today, Upcoming, History)
+    if (!matchesAppointmentDate(app, { selectedDate, datePreset }, nowTime)) return false;
+
+    // 3. Search Filter (Doctor or Patient)
     if (!searchTerm.trim()) return true;
 
     const query = searchTerm.toLowerCase().trim();
@@ -105,9 +114,13 @@ const AppointmentsList = () => {
            diseaseStr.includes(query) || apptId.includes(query);
   });
 
+  const hasActiveFilters = Boolean(searchTerm || statusFilter !== 'all' || selectedDate || datePreset);
+
   const resetFilters = () => {
     setSearchTerm('');
     setStatusFilter('all');
+    setSelectedDate('');
+    setDatePreset('');
   };
 
   if (loading) return <div className="appointments-list-container"><p className="al-loading">Loading appointments...</p></div>;
@@ -141,7 +154,7 @@ const AppointmentsList = () => {
           )}
         </div>
 
-        {/* Status Tabs */}
+        {/* Status Tabs (8 columns) */}
         <div className="al-tabs-bar">
           {statusOptions.map(opt => (
             <button
@@ -153,11 +166,59 @@ const AppointmentsList = () => {
               <span className="al-tab-count">{opt.count}</span>
             </button>
           ))}
-          {(searchTerm || statusFilter !== 'all') && (
+          {hasActiveFilters && (
             <button className="al-reset-btn" onClick={resetFilters} title="Reset filters">
               <RefreshCw size={14} /> Reset
             </button>
           )}
+        </div>
+
+        {/* Date Filter Columns (Calendar, Today, Upcoming, History) */}
+        <div className="al-date-bar">
+          <div className="al-date-input-wrap">
+            <CalendarDays size={16} className="al-date-icon" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                if (e.target.value) setDatePreset('');
+              }}
+              className="al-date-input"
+              aria-label="Filter appointments by calendar date"
+              title="Select calendar date"
+            />
+            {selectedDate && (
+              <button
+                type="button"
+                className="al-date-clear-btn"
+                onClick={() => setSelectedDate('')}
+                title="Clear selected date"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="al-date-presets">
+            {APPOINTMENT_DATE_TABS.map(tab => {
+              const isActive = datePreset === tab.key && !selectedDate;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={`al-date-pill ${isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    setSelectedDate('');
+                    setDatePreset(prev => (prev === tab.key ? '' : tab.key));
+                  }}
+                >
+                  <span>{tab.label}</span>
+                  <span className="al-date-count">{dateCounts[tab.key] || 0}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -165,6 +226,9 @@ const AppointmentsList = () => {
       <div className="al-results-info">
         <span>Showing <strong>{filteredAppointments.length}</strong> of {appointments.length} appointments</span>
         {searchTerm && <span> &bull; Filtered by doctor/patient: "<strong>{searchTerm}</strong>"</span>}
+        {(selectedDate || datePreset) && (
+          <span> &bull; Date: <strong style={{ textTransform: 'capitalize' }}>{selectedDate || datePreset}</strong></span>
+        )}
       </div>
 
       {/* Table Column Headers */}
@@ -187,7 +251,7 @@ const AppointmentsList = () => {
           <CalendarDays size={40} color="#cbd5e1" style={{ marginBottom: 12 }} />
           <p style={{ margin: '0 0 6px 0', fontWeight: 700, color: '#475569', fontSize: 16 }}>No matching appointments found</p>
           <p style={{ margin: 0, fontSize: 13, color: '#94a3b8' }}>Try searching with a different doctor or patient name.</p>
-          {(searchTerm || statusFilter !== 'all') && (
+          {hasActiveFilters && (
             <button className="al-reset-btn" style={{ marginTop: 16 }} onClick={resetFilters}>
               Clear Search Filters
             </button>
@@ -196,7 +260,7 @@ const AppointmentsList = () => {
       ) : (
         <div className="al-cards">
           {filteredAppointments.map(appointment => {
-            const statusKey = (appointment.status || 'pending').toLowerCase();
+            const statusKey = getEffectiveAppointmentStatus(appointment, nowTime);
             const hasFollowUp = appointment.follow_up_date || (appointment.follow_up_status && appointment.follow_up_status !== 'none');
             return (
               <div key={appointment._id} className="al-card" style={{ flexWrap: 'wrap' }}>
