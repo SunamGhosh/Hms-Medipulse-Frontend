@@ -29,14 +29,23 @@ const UserSidebar = ({
 
   const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
 
-  const toggleCollapse = () => {
-    const nextVal = !isCollapsed;
+  const setCollapsed = (val) => {
     if (controlledSetCollapsed) {
-      controlledSetCollapsed(nextVal);
+      controlledSetCollapsed(val);
     } else {
-      setInternalCollapsed(nextVal);
+      setInternalCollapsed(val);
     }
-    localStorage.setItem('userSidebarCollapsed', JSON.stringify(nextVal));
+    localStorage.setItem('userSidebarCollapsed', JSON.stringify(val));
+  };
+
+  const toggleCollapse = () => {
+    setCollapsed(!isCollapsed);
+  };
+
+  const closeIfMobile = () => {
+    if (window.innerWidth <= 1024 && !isCollapsed) {
+      setCollapsed(true);
+    }
   };
 
   // Pending appointments count badge
@@ -151,15 +160,28 @@ const UserSidebar = ({
       default:
         break;
     }
+    closeIfMobile();
   };
 
   return (
-    <aside className={`ud-sidebar${isCollapsed ? ' collapsed' : ''}`}>
+    <>
+      {!isCollapsed && (
+        <div
+          className="ud-sidebar-backdrop"
+          onClick={() => setCollapsed(true)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`ud-sidebar${isCollapsed ? ' collapsed' : ''}`}>
       {/* Brand Header */}
       <div className={`ud-sidebar-brand${isCollapsed ? ' collapsed' : ''}`}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div className="ud-sidebar-logo" onClick={() => handleNav('dashboard')} style={{ cursor: 'pointer' }}>
-            <Activity size={20} strokeWidth={2.5} color="#fff" />
+            <img
+              src="/img/logo.jpeg"
+              alt="MediPulse Logo"
+              style={{ width: '74%', height: '74%', borderRadius: '7px', objectFit: 'contain' }}
+            />
           </div>
           {!isCollapsed && <span className="ud-sidebar-brand-name">MediPulse</span>}
         </div>
@@ -285,6 +307,7 @@ const UserSidebar = ({
         <LogOut size={17} /> {!isCollapsed && <span>Sign Out</span>}
       </button>
     </aside>
+    </>
   );
 };
 

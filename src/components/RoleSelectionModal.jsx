@@ -1,61 +1,43 @@
 import React, { useState } from 'react';
-import { X, Stethoscope, Users, Pill, Activity, Mail, Lock, ArrowRight } from 'lucide-react';
+import { X, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { performAutoRoleLogin } from '../utils/authLogin';
 import './RoleSelectionModal.css';
 
 const RoleSelectionModal = ({ isOpen, onClose }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   if (!isOpen) return null;
 
-  const handleUserLogin = async (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
-    if (email && password) {
-      setIsLoading(true);
-      try {
-        const response = await fetch(`${import.meta.env.VITE_URL}/user/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await response.json();
-        
-        if (response.ok) {
-          localStorage.setItem('userToken', data.token);
-          localStorage.setItem('userEmail', email);
-          
-          let userName = email.split('@')[0];
-          if (data.user && data.user.first_name) {
-            userName = data.user.last_name ? `${data.user.first_name} ${data.user.last_name}` : data.user.first_name;
-          }
-          localStorage.setItem('userName', userName);
-          
-          navigate('/user/dashboard');
-          onClose();
-        } else {
-          toast.error(data.message || 'Login failed. Please check your credentials.');
-        }
-      } catch (error) {
-        toast.error('Connection error. Is the backend server running?');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-  };
+    if (!email || !password) return;
 
-  const handleRoleSelect = (role) => {
-    navigate('/login', { state: { role } });
-    onClose();
+    setIsLoading(true);
+    try {
+      const result = await performAutoRoleLogin({ email, password });
+      if (result.ok) {
+        navigate(result.redirectTo);
+        onClose();
+      } else {
+        toast.error(result.message);
+      }
+    } catch {
+      toast.error('Connection error. Is the backend server running?');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <button className="modal-close-btn" onClick={onClose}>
+        <button className="modal-close-btn" onClick={onClose} aria-label="Close login modal">
           <X size={20} />
         </button>
 
@@ -64,36 +46,50 @@ const RoleSelectionModal = ({ isOpen, onClose }) => {
             <img src="/img/logo.jpeg" alt="MediPulse Logo" style={{ width: '32px', height: '32px', borderRadius: '8px', objectFit: 'contain' }} />
           </div>
           <h2 className="modal-title">Welcome to MediPulse</h2>
-          <p className="modal-subtitle">Sign in to your patient account</p>
+          <p className="modal-subtitle">Sign in to continue to your dashboard</p>
         </div>
 
-        <form onSubmit={handleUserLogin} className="modal-login-form">
+        <form onSubmit={handleLoginSubmit} className="modal-login-form">
           <div className="form-group">
-            <input 
-              type="email" 
-              value={email} 
-              onChange={(e) => setEmail(e.target.value)} 
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="Email address"
-              required 
+              required
+              autoComplete="email"
             />
             <Mail className="input-icon" size={20} />
           </div>
-          
+
           <div className="form-group">
-            <input 
-              type="password" 
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
-              required 
+              required
+              autoComplete="current-password"
+              style={{ paddingRight: '44px' }}
             />
             <Lock className="input-icon" size={20} />
+            <button
+              type="button"
+              className="modal-eye-btn"
+              onClick={() => setShowPassword(v => !v)}
+              aria-label="Toggle password visibility"
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
           </div>
 
           <div className="forgot-password-modal">
-            <button 
-              type="button" 
-              onClick={() => { navigate('/login', { state: { forgotPassword: true } }); onClose(); }}
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/login', { state: { forgotPassword: true } });
+                onClose();
+              }}
               style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer', color: '#14b8a6', fontWeight: 500 }}
             >
               Forgot password?
@@ -105,31 +101,6 @@ const RoleSelectionModal = ({ isOpen, onClose }) => {
             {!isLoading && <ArrowRight size={18} />}
           </button>
         </form>
-
-        <div className="other-roles-divider">
-          <span>Or login as</span>
-        </div>
-
-        <div className="quick-roles-row">
-          <button type="button" className="quick-role-card role-doctor" onClick={() => { navigate('/doctor/login'); onClose(); }}>
-            <div className="quick-role-icon">
-              <Stethoscope size={20} />
-            </div>
-            <span>Doctor</span>
-          </button>
-          <button type="button" className="quick-role-card role-patient" onClick={() => { navigate('/admin/login'); onClose(); }}>
-            <div className="quick-role-icon">
-              <Lock size={20} />
-            </div>
-            <span>Admin</span>
-          </button>
-          <button type="button" className="quick-role-card role-pharmacy" onClick={() => { navigate('/pharmacist/login'); onClose(); }}>
-            <div className="quick-role-icon">
-              <Pill size={20} />
-            </div>
-            <span>Pharmacist</span>
-          </button>
-        </div>
       </div>
     </div>
   );

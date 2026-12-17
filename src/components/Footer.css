@@ -1,0 +1,321 @@
+/* ============================================================
+   MediPulse Enterprise Footer (Flipkart / Myntra / Amazon Style)
+   ============================================================ */
+
+.mp-footer {
+  position: relative;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-family: var(--font-main, 'Outfit', sans-serif);
+  overflow: hidden;
+  overflow-anchor: none;
+}
+
+.mp-footer-accent-bar {
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #14b8a6 0%, #10b981 50%, #0ea5e9 100%);
+}
+
+.mp-footer-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 46px 5% 24px;
+}
+
+/* 4-Column Directory */
+.mp-footer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1.15fr 1.35fr;
+  gap: 36px;
+  padding-bottom: 36px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.mp-footer-heading {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+  margin: 0 0 18px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.mp-footer-links {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.mp-footer-links a {
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.mp-footer-links a:hover {
+  color: #2dd4bf;
+  transform: translateX(3px);
+}
+
+.mp-footer-partner-link {
+  color: #5eead4 !important;
+  font-weight: 600 !important;
+}
+
+/* Policy list */
+.mp-footer-policy-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.mp-footer-policy-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.87rem;
+  color: #cbd5e1;
+}
+
+.mp-footer-policy-list svg {
+  color: #14b8a6;
+  flex-shrink: 0;
+}
+
+/* Address & Social Column */
+.mp-footer-address-col {
+  padding-left: 28px;
+  border-left: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.mp-footer-brand-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mp-footer-logo-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1.5px solid rgba(45, 212, 191, 0.45);
+}
+
+.mp-footer-brand-name {
+  display: block;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.mp-footer-brand-sub {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #2dd4bf;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+.mp-footer-contact {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mp-footer-contact li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.88rem;
+  color: #e2e8f0;
+}
+
+.mp-footer-contact a {
+  color: #e2e8f0;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.mp-footer-contact a:hover {
+  color: #2dd4bf;
+}
+
+.mp-footer-contact-icon {
+  color: #2dd4bf;
+  flex-shrink: 0;
+}
+
+/* Social Section */
+.mp-footer-social-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mp-footer-social-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.mp-footer-social-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mp-social-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.mp-social-btn:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.08);
+}
+
+.mp-social-fb {
+  background: #1877f2;
+  box-shadow: 0 4px 12px rgba(24, 119, 242, 0.35);
+}
+
+.mp-social-ig {
+  background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+  box-shadow: 0 4px 12px rgba(220, 39, 67, 0.35);
+}
+
+.mp-social-yt {
+  background: #ff0000;
+  box-shadow: 0 4px 12px rgba(255, 0, 0, 0.3);
+}
+
+.mp-social-li {
+  background: #0a66c2;
+  box-shadow: 0 4px 12px rgba(10, 102, 194, 0.35);
+}
+
+/* Bottom Copyright Bar */
+.mp-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 20px;
+  font-size: 0.84rem;
+  color: #94a3b8;
+}
+
+.mp-footer-concern {
+  margin: 0;
+}
+
+.mp-footer-concern a {
+  color: #2dd4bf;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mp-footer-concern a:hover {
+  text-decoration: underline;
+}
+
+.mp-footer-copy {
+  margin: 0;
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+.mp-footer-bottom-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #475569;
+}
+
+.mp-footer-bottom-links a {
+  color: #94a3b8;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.mp-footer-bottom-links a:hover {
+  color: #2dd4bf;
+}
+
+/* Respect UserSidebar offset when rendered on authenticated Doctors/Pharmacy pages */
+.with-user-sidebar .mp-footer {
+  margin-left: 260px;
+  transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.with-user-sidebar.sidebar-collapsed .mp-footer {
+  margin-left: 76px;
+}
+
+@media (max-width: 1024px) {
+  .mp-footer-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 30px;
+  }
+
+  .mp-footer-address-col {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .with-user-sidebar .mp-footer {
+    margin-left: 76px;
+  }
+}
+
+@media (max-width: 640px) {
+  .mp-footer-container {
+    padding: 36px 20px 22px;
+  }
+
+  .mp-footer-grid {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+
+  .mp-footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .with-user-sidebar .mp-footer {
+    margin-left: 64px;
+  }
+}

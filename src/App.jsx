@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import React, { useEffect } from 'react';
+=======
+import React, { useEffect, useLayoutEffect } from 'react';
+>>>>>>> c28d05ea844f96a65578a875370c40a75432892a
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login'; // Admin Login
 import UserLogin from './pages/UserLogin'; // Patient Login
@@ -16,9 +20,7 @@ import About from './pages/About';
 import DoctorsPage from './pages/DoctorsPage';
 import PharmacyPage from './pages/PharmacyPage';
 import UserDashboard from './pages/UserDashboard';
-import DoctorLogin from './pages/DoctorLogin';
 import DoctorDashboard from './pages/DoctorDashboard';
-import PharmacistLogin from './pages/PharmacistLogin';
 import PharmacistDashboard from './pages/PharmacistDashboard';
 import VideoCall from './pages/VideoCall';
 import Cart from './pages/Cart';
@@ -44,10 +46,35 @@ function App() {
   const shouldShowChatbot = !hideChatbotPaths.some(path => location.pathname.startsWith(path));
 
   useEffect(() => {
+<<<<<<< HEAD
     const savedTheme = localStorage.getItem('medipulseTheme') === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
   }, []);
 
+=======
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!location.hash) {
+      const scrollToTop = () => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      };
+      scrollToTop();
+      const rafId = requestAnimationFrame(scrollToTop);
+      const timerId = setTimeout(scrollToTop, 60);
+      return () => {
+        cancelAnimationFrame(rafId);
+        clearTimeout(timerId);
+      };
+    }
+  }, [location.pathname, location.hash]);
+
+>>>>>>> c28d05ea844f96a65578a875370c40a75432892a
   return (
     <>
       <Toaster 
@@ -76,9 +103,9 @@ function App() {
         <Route path="/login" element={<UserLogin />} />
         <Route path="/admin/login" element={<Login />} />
         <Route path="/user/dashboard" element={<UserDashboard />} />
-        <Route path="/doctor/login" element={<DoctorLogin />} />
+        <Route path="/doctor/login" element={<UserLogin />} />
         <Route path="/doctor/dashboard" element={<DoctorDashboard />} />
-        <Route path="/pharmacist/login" element={<PharmacistLogin />} />
+        <Route path="/pharmacist/login" element={<UserLogin />} />
         <Route path="/pharmacist/dashboard" element={<PharmacistDashboard />} />
         <Route path="/delivery-auth" element={<DeliveryAuth />} />
         <Route path="/delivery-dashboard" element={<DeliveryDashboard />} />

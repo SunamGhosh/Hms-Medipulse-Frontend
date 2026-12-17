@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  Activity,
   Mail,
   Lock,
   Eye,
@@ -12,15 +11,15 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import SignupModal from '../components/SignupModal';
-import './UserLogin.css';
-
 import Header from '../components/Header';
-
 import API_BASE_URL from '../config/api';
+import { performAutoRoleLogin } from '../utils/authLogin';
+import './UserLogin.css';
 
 const UserLogin = () => {
   const navigate = useNavigate();
   const location = useLocation();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +32,7 @@ const UserLogin = () => {
   }
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(Boolean(searchParams.get('ref')));
 
-  // --- Forgot Password States ---
+  // Forgot Password States
   const [isForgotPassword, setIsForgotPassword] = useState(location.state?.forgotPassword || false);
   const [fpStep, setFpStep] = useState(1);
   const [fpEmail, setFpEmail] = useState('');
@@ -54,6 +53,7 @@ const UserLogin = () => {
     setFpSuccessMsg('');
 
     try {
+<<<<<<< HEAD
       const response = await fetch(`${API_BASE_URL}/user/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -73,8 +73,13 @@ const UserLogin = () => {
         localStorage.setItem('userProfileImg', data.user?.profile_img || '');
         localStorage.removeItem('pendingReferralCode');
         navigate('/user/dashboard');
+=======
+      const result = await performAutoRoleLogin({ email, password });
+      if (result.ok) {
+        navigate(result.redirectTo);
+>>>>>>> c28d05ea844f96a65578a875370c40a75432892a
       } else {
-        setErrorMsg(data.message || 'Invalid email or password. Please try again.');
+        setErrorMsg(result.message);
       }
     } catch {
       setErrorMsg('Connection error. Please make sure the server is running.');
@@ -156,7 +161,6 @@ const UserLogin = () => {
       <div className="ul-blob ul-blob-3" />
 
       <div className="ul-card">
-
         {/* Brand */}
         <div className="ul-brand">
           <div className="ul-logo">
@@ -169,9 +173,9 @@ const UserLogin = () => {
         <div className="ul-header">
           <h1>{isForgotPassword ? 'Reset Password' : 'Welcome back'}</h1>
           <p>
-            {isForgotPassword 
+            {isForgotPassword
               ? (fpStep === 1 ? 'Enter your email to receive a verification code' : 'Enter the code and your new password')
-              : 'Sign in to manage your health & appointments'}
+              : 'Sign in to continue to your dashboard'}
           </p>
         </div>
 
@@ -212,10 +216,10 @@ const UserLogin = () => {
               <button type="submit" className="ul-button" disabled={fpLoading}>
                 {fpLoading ? <><span className="ul-spinner" /> Sending OTP…</> : <>Send OTP <ArrowRight size={17} /></>}
               </button>
-              <button 
-                type="button" 
-                className="ul-button" 
-                style={{ background: '#f1f5f9', color: '#475569', marginTop: '10px' }} 
+              <button
+                type="button"
+                className="ul-button"
+                style={{ background: '#f1f5f9', color: '#475569', marginTop: '10px', boxShadow: 'none' }}
                 onClick={() => { setIsForgotPassword(false); setErrorMsg(''); setFpSuccessMsg(''); }}
               >
                 Back to Sign In
@@ -257,10 +261,10 @@ const UserLogin = () => {
               <button type="submit" className="ul-button" disabled={fpLoading}>
                 {fpLoading ? <><span className="ul-spinner" /> Resetting…</> : <>Reset Password <CheckCircle2 size={17} /></>}
               </button>
-              <button 
-                type="button" 
-                className="ul-button" 
-                style={{ background: '#f1f5f9', color: '#475569', marginTop: '10px' }} 
+              <button
+                type="button"
+                className="ul-button"
+                style={{ background: '#f1f5f9', color: '#475569', marginTop: '10px', boxShadow: 'none' }}
                 onClick={() => { setFpStep(1); setErrorMsg(''); setFpSuccessMsg(''); }}
               >
                 Back
@@ -290,9 +294,9 @@ const UserLogin = () => {
             <div className="ul-field">
               <div className="ul-label-row">
                 <label htmlFor="ul-password">Password</label>
-                <button 
-                  type="button" 
-                  className="ul-forgot" 
+                <button
+                  type="button"
+                  className="ul-forgot"
                   style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }}
                   onClick={() => { setIsForgotPassword(true); setErrorMsg(''); setFpSuccessMsg(''); }}
                 >
@@ -339,7 +343,14 @@ const UserLogin = () => {
         {/* Signup redirect */}
         <p className="ul-redirect">
           Don&apos;t have an account?{' '}
-          <button type="button" className="ul-redirect-link" onClick={() => setIsSignupModalOpen(true)} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }}>Create one free →</button>
+          <button
+            type="button"
+            className="ul-redirect-link"
+            onClick={() => setIsSignupModalOpen(true)}
+            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }}
+          >
+            Create one free →
+          </button>
         </p>
 
         {/* Trust badges */}
@@ -351,7 +362,6 @@ const UserLogin = () => {
             <CheckCircle2 size={12} color="#14b8a6" /> HIPAA Compliant
           </span>
         </div>
-
       </div>
 
       <SignupModal

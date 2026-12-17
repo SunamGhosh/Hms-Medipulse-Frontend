@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Truck, MapPin, Package, Phone, CheckCircle, LogOut, Navigation, Clock, ShieldCheck, KeyRound, Loader2 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import DeliveryRouteMapModal from '../components/DeliveryRouteMapModal';
+import API_BASE_URL from '../config/api';
 import './DeliveryDashboard.css';
 
-const API = import.meta.env.VITE_URL || 'http://localhost:5000';
+const API = API_BASE_URL;
 
 const DeliveryDashboard = () => {
   const [orders, setOrders] = useState([]);

@@ -7,6 +7,7 @@ import SignupModal from '../components/SignupModal';
 import ProfileDropdown from '../components/ProfileDropdown';
 import UserSidebar from '../components/UserSidebar';
 import BookAppointmentModal from '../components/BookAppointmentModal';
+import Footer from '../components/Footer';
 import API_BASE_URL from '../config/api';
 import './PharmacyPage.css';
 
@@ -286,7 +287,8 @@ const PharmacyPage = () => {
             <Link to="/about" className="nav-link">About</Link>
             <Link to="/doctors" className="nav-link">Doctor</Link>
             <Link to="/pharmacy" className="nav-link active">Pharmacy</Link>
-            <Link to="/contact" className="nav-link">Contact</Link>
+            <Link to="/delivery-auth" className="nav-link">Delivery</Link>
+            <a href="#contact" className="nav-link">Contact</a>
           </div>
           <div className="nav-actions">
             <button className="btn-outline" onClick={() => setIsSignupModalOpen(true)}>
@@ -479,6 +481,8 @@ const PharmacyPage = () => {
           onClose={() => setIsBookModalOpen(false)}
         />
       )}
+
+      <Footer />
     </div>
   );
 };
