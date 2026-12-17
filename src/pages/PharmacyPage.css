@@ -77,15 +77,15 @@
 }
 
 .pp-category-item:hover {
-  background-color: #fff3e0;
-  color: #e65100;
+  background-color: var(--accent-color);
+  color: var(--primary-color);
 }
 
 .pp-category-item.active {
-  background-color: #fff3e0;
-  color: #e65100;
+  background-color: var(--accent-color);
+  color: var(--primary-color);
   font-weight: 600;
-  border-left: 4px solid #e65100;
+  border-left: 4px solid var(--primary-color);
 }
 
 /* Right Content: Grid */

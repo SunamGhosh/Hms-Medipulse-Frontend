@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package, CheckCircle2, Clock, Truck, XCircle, ShoppingBag, ChevronRight, Headphones, RotateCcw, User, CreditCard, MapPin, X, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
+import AccountSidebar from '../components/AccountSidebar';
 import OrderListCard from '../components/OrderListCard';
 import OrderDetailsView from '../components/OrderDetailsView';
 import API_BASE_URL from '../config/api';
@@ -143,36 +144,7 @@ const MyOrders = () => {
       {/* Main Body */}
       <div className="mo-layout-wrapper">
         {/* Left Sidebar */}
-        <aside className="mo-left-sidebar">
-          <div className="mo-sidebar-title">Account</div>
-          <ul className="mo-sidebar-menu">
-            <li>
-              <Link to="/user/dashboard" className="mo-sidebar-link">
-                <User size={16} /> Profile
-              </Link>
-            </li>
-            <li>
-              <span className="mo-sidebar-link">
-                <CreditCard size={16} /> Saved Cards
-              </span>
-            </li>
-            <li>
-              <span className="mo-sidebar-link">
-                <MapPin size={16} /> Addresses
-              </span>
-            </li>
-            <li>
-              <span className="mo-sidebar-link active">
-                <Package size={16} /> My Orders
-              </span>
-            </li>
-            <li>
-              <span className="mo-sidebar-link" style={{ color: '#ec4899' }}>
-                ⭐ Medipulse Club
-              </span>
-            </li>
-          </ul>
-        </aside>
+        <AccountSidebar activeItem="orders" />
 
         {/* Right Content */}
         <div className="mo-right-content">

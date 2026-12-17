@@ -11,7 +11,7 @@ const API = import.meta.env.VITE_URL || 'http://localhost:5000';
 /* ── helpers ── */
 const getToken = () => localStorage.getItem('userToken');
 
-const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) => {
+const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null, onSuccess = null }) => {
   const [step, setStep] = useState(1);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -234,6 +234,9 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
       const data = await res.json();
       if (res.ok) {
         setSuccessMsg('Appointment booked successfully! The doctor will confirm it shortly.');
+        if (typeof onSuccess === 'function') {
+          onSuccess(selectedDoctor._id, data);
+        }
         setTimeout(() => { onClose(); }, 2500);
       } else {
         setErrorMsg(data.message || 'Failed to book appointment.');

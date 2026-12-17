@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, ShoppingBasket, Info, MapPin, Navigation, Loader2, Map, CreditCard, Banknote, CheckCircle2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ShoppingBasket, Info, MapPin, Navigation, Loader2, Map, CreditCard, Banknote, CheckCircle2, Trash2, Heart, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
 import MapPickerModal from '../components/MapPickerModal';
@@ -31,6 +31,8 @@ const Cart = () => {
   const [userInfo, setUserInfo] = useState(null);
   const [couponEligibility, setCouponEligibility] = useState(null);
   const [applyWelcomeCoupon, setApplyWelcomeCoupon] = useState(false);
+  const [deletePromptItem, setDeletePromptItem] = useState(null);
+  const [deleteActionLoading, setDeleteActionLoading] = useState(false);
 
   const navigate = useNavigate();
   const token = localStorage.getItem('userToken');
@@ -353,16 +355,76 @@ const Cart = () => {
 
   // ── Remove item directly ───────────────────────────
   const handleRemoveItem = async (medicineId) => {
+    setDeleteActionLoading(true);
     setCartItems(prev => prev.filter(i => i.medicine_id !== medicineId));
     try {
-      await fetch(`${API_BASE_URL}/cart/remove/${medicineId}`, {
+      const res = await fetch(`${API_BASE_URL}/cart/remove/${medicineId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      toast.success('Item removed from cart');
+      if (!res.ok) {
+        await fetchCart();
+        toast.error('Failed to remove product from cart');
+        return;
+      }
+      toast.success('Product removed from cart');
+      setDeletePromptItem(null);
     } catch (err) {
       fetchCart();
       console.error('Error removing item:', err);
+      toast.error('Error removing product');
+    } finally {
+      setDeleteActionLoading(false);
+    }
+  };
+
+  // ── Move item from cart back to wishlist in real time ──
+  const handleMoveToWishlist = async (medicineId) => {
+    setDeleteActionLoading(true);
+    const prevSnapshot = cartItems;
+    setCartItems(prev => prev.filter(i => i.medicine_id !== medicineId));
+    try {
+      const res = await fetch(`${API_BASE_URL}/cart/move-to-wishlist/${medicineId}`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (res.status === 404) {
+        // Fallback for older running server instances
+        const addWishRes = await fetch(`${API_BASE_URL}/wishlist/add`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ medicine_id: medicineId })
+        });
+        const addWishData = await addWishRes.json();
+        if (!addWishRes.ok || !addWishData.success) {
+          throw new Error(addWishData.message || 'Failed to add product to wishlist');
+        }
+        await fetch(`${API_BASE_URL}/cart/remove/${medicineId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        toast.success('Moved to wishlist!');
+        setDeletePromptItem(null);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to move product to wishlist');
+      }
+      toast.success('Moved to wishlist!');
+      setDeletePromptItem(null);
+    } catch (err) {
+      setCartItems(prevSnapshot);
+      fetchCart();
+      console.error('Error moving item to wishlist:', err);
+      toast.error(err.message || 'Failed to move product to wishlist');
+    } finally {
+      setDeleteActionLoading(false);
     }
   };
 
@@ -482,7 +544,8 @@ const Cart = () => {
     }
     setCheckoutLoading(true);
 
-    const useCoupon = Boolean(applyWelcomeCoupon && couponEligibility?.firstOrderEligible);
+    const activeCartCouponCode = couponEligibility?.bestCartCouponCode || '';
+    const useCoupon = Boolean(applyWelcomeCoupon && activeCartCouponCode);
 
     if (paymentMode === 'COD') {
       try {
@@ -498,7 +561,7 @@ const Cart = () => {
           body: JSON.stringify({
             delivery_address: deliveryPayload,
             apply_coupon: useCoupon,
-            coupon_code: useCoupon ? 'WELCOME10' : ''
+            coupon_code: useCoupon ? activeCartCouponCode : ''
           })
         });
         const data = await res.json();
@@ -531,7 +594,7 @@ const Cart = () => {
         body: JSON.stringify({
           amount: grandTotal,
           apply_coupon: useCoupon,
-          coupon_code: useCoupon ? 'WELCOME10' : ''
+          coupon_code: useCoupon ? activeCartCouponCode : ''
         })
       });
       const orderData = await orderRes.json();
@@ -565,7 +628,7 @@ const Cart = () => {
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
               apply_coupon: useCoupon,
-              coupon_code: useCoupon ? 'WELCOME10' : '',
+              coupon_code: useCoupon ? activeCartCouponCode : '',
               delivery_address: {
                 ...address,
                 phone: address.phone || userInfo?.phone || '',
@@ -613,7 +676,8 @@ const Cart = () => {
   const totalQty   = cartItems.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
   const hasItems   = cartItems.length > 0;
   const handlingFee = hasItems ? 9 : 0;
-  const welcomeDiscount = (applyWelcomeCoupon && couponEligibility?.firstOrderEligible)
+  const activeCartCouponCode = couponEligibility?.bestCartCouponCode || '';
+  const welcomeDiscount = (applyWelcomeCoupon && activeCartCouponCode)
     ? Math.round(itemsTotal * 0.10 * 100) / 100
     : 0;
   const grandTotal = Math.max(0, Number((itemsTotal + handlingFee - welcomeDiscount).toFixed(2)));
@@ -787,8 +851,9 @@ const Cart = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleRemoveItem(item.medicine_id)}
-                          title="Remove item"
+                          onClick={() => setDeletePromptItem(item)}
+                          title="Remove or move to wishlist"
+                          aria-label="Remove or move to wishlist"
                           style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, transition: 'color 0.15s' }}
                           onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
                           onMouseLeave={e => e.currentTarget.style.color = '#94a3b8'}
@@ -913,11 +978,17 @@ const Cart = () => {
 
             {/* ── Right Column: Summary, Pay & Policy ── */}
             <div className="cart-right-col">
-              {/* ── 10% First-Order Welcome Coupon Card ── */}
-              {couponEligibility?.firstOrderEligible && (
+              {/* ── 10% Cart Coupon Card (First Order / Referral Bonus / 5-Friend Reward) ── */}
+              {activeCartCouponCode && (
                 <CheckoutCouponCard
-                  title="First Order Welcome Coupon"
-                  couponCode={couponEligibility.couponCode || 'WELCOME10'}
+                  title={
+                    activeCartCouponCode === 'REFER5GET10'
+                      ? 'Refer 5 Friends Reward — 10% OFF'
+                      : activeCartCouponCode === 'REF10'
+                      ? 'Referral Welcome Bonus — 10% OFF'
+                      : 'First Order Welcome Coupon'
+                  }
+                  couponCode={activeCartCouponCode}
                   discountAmount={Math.round(itemsTotal * 0.10 * 100) / 100}
                   applied={applyWelcomeCoupon}
                   onToggle={() => setApplyWelcomeCoupon(prev => !prev)}
@@ -945,7 +1016,7 @@ const Cart = () => {
 
                 {welcomeDiscount > 0 && (
                   <div className="bill-row" style={{ color: '#0d9488', fontWeight: 700 }}>
-                    <span className="label" style={{ color: '#0d9488' }}>10% Coupon ({couponEligibility?.couponCode || 'WELCOME10'})</span>
+                    <span className="label" style={{ color: '#0d9488' }}>10% Coupon ({activeCartCouponCode || 'WELCOME10'})</span>
                     <span className="amount" style={{ color: '#0d9488' }}>-₹{welcomeDiscount.toFixed(2)}</span>
                   </div>
                 )}
@@ -1099,6 +1170,64 @@ const Cart = () => {
                 <button type="submit" className="modal-btn save">{editingAddress ? 'Save Changes' : 'Add Address'}</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Delete / Move to Wishlist Option Modal ── */}
+      {deletePromptItem && (
+        <div
+          className="cart-delete-overlay"
+          onClick={() => !deleteActionLoading && setDeletePromptItem(null)}
+        >
+          <div className="cart-delete-modal" onClick={e => e.stopPropagation()}>
+            <div className="cart-delete-modal-header">
+              <h3>Remove from Cart?</h3>
+              <button
+                type="button"
+                className="cart-delete-close-btn"
+                disabled={deleteActionLoading}
+                onClick={() => setDeletePromptItem(null)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="cart-delete-item-preview">
+              <img
+                src={deletePromptItem.medicine_image || '/img/medicine_bottle.png'}
+                alt={deletePromptItem.medicine_name || 'Medicine'}
+                onError={e => { e.target.src = '/img/medicine_bottle.png'; }}
+              />
+              <div>
+                <h4>{deletePromptItem.medicine_name || 'Medicine'}</h4>
+                <p>
+                  Qty: {deletePromptItem.quantity} &middot; ₹{Number(deletePromptItem.price || 0).toFixed(2)} each
+                </p>
+              </div>
+            </div>
+
+            <div className="cart-delete-actions">
+              <button
+                type="button"
+                className="cart-delete-btn-remove"
+                disabled={deleteActionLoading}
+                onClick={() => handleRemoveItem(deletePromptItem.medicine_id)}
+              >
+                {deleteActionLoading ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                Remove Product
+              </button>
+              <button
+                type="button"
+                className="cart-delete-btn-wishlist"
+                disabled={deleteActionLoading}
+                onClick={() => handleMoveToWishlist(deletePromptItem.medicine_id)}
+              >
+                {deleteActionLoading ? <Loader2 size={16} className="animate-spin" /> : <Heart size={16} />}
+                Move to Wishlist
+              </button>
+            </div>
           </div>
         </div>
       )}

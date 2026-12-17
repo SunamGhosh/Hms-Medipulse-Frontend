@@ -384,6 +384,17 @@ const DoctorsPage = () => {
         isOpen={isBookModalOpen}
         onClose={() => setIsBookModalOpen(false)}
         preselectedDoctorId={bookDoctorId}
+        onSuccess={(bookedDocId) => {
+          const targetId = bookedDocId || bookDoctorId;
+          if (targetId && wishlistDoctorIds.has(targetId)) {
+            setWishlistDoctorIds(prev => {
+              const next = new Set(prev);
+              next.delete(targetId);
+              return next;
+            });
+            setWishlistDoctorCount(c => Math.max(0, c - 1));
+          }
+        }}
       />
 
       <SignupModal

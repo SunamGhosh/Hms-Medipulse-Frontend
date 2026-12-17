@@ -85,6 +85,7 @@ const UserSidebar = ({
     localStorage.removeItem('userToken');
     localStorage.removeItem('userEmail');
     localStorage.removeItem('userName');
+    localStorage.removeItem('userProfileImg');
     toast.success('Logged out successfully');
     navigate('/login');
   };

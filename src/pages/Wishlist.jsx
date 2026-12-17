@@ -17,9 +17,10 @@ import {
 import toast from 'react-hot-toast';
 import UserSidebar from '../components/UserSidebar';
 import BookAppointmentModal from '../components/BookAppointmentModal';
+import API_BASE_URL from '../config/api';
 import './Wishlist.css';
 
-const API = import.meta.env.VITE_URL || 'http://localhost:5000';
+const API = API_BASE_URL;
 
 const Wishlist = () => {
   const [wishlistItems, setWishlistItems] = useState([]);
@@ -58,11 +59,17 @@ const Wishlist = () => {
     }
     fetchWishlist();
     fetchCart();
+    const onFocus = () => {
+      fetchWishlist({ silent: true });
+      fetchCart();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [token]);
 
-  const fetchWishlist = async () => {
+  const fetchWishlist = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await fetch(`${API}/wishlist`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -70,14 +77,14 @@ const Wishlist = () => {
       if (data.success) {
         setWishlistItems(data.wishlist || []);
         setDoctorWishlist(data.doctor_wishlist || []);
-      } else {
+      } else if (!silent) {
         toast.error(data.message || 'Failed to fetch wishlist');
       }
     } catch (err) {
       console.error('Error fetching wishlist:', err);
-      toast.error('Failed to load wishlist');
+      if (!silent) toast.error('Failed to load wishlist');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -100,50 +107,49 @@ const Wishlist = () => {
     }
   };
 
-  const handleRemoveItem = async (medicineId) => {
-    try {
-      // Optimistic update
-      setWishlistItems(prev => prev.filter(item => item.medicine_id !== medicineId));
+  const removeFromWishlistByType = async (type, id, { silent = false } = {}) => {
+    if (!id) return false;
+    const isDoctor = type === 'doctor';
+    const endpoint = isDoctor
+      ? `${API}/wishlist/doctor/remove/${id}`
+      : `${API}/wishlist/remove/${id}`;
 
-      const res = await fetch(`${API}/wishlist/remove/${medicineId}`, {
+    if (isDoctor) {
+      setDoctorWishlist(prev => prev.filter(item => item.doctor_id !== id && item.doctor?._id !== id));
+    } else {
+      setWishlistItems(prev => prev.filter(item => item.medicine_id !== id && item.medicine?._id !== id));
+    }
+
+    try {
+      const res = await fetch(endpoint, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Removed from wishlist');
-      } else {
-        fetchWishlist();
+        if (!silent) {
+          toast.success(isDoctor ? 'Doctor removed from wishlist' : 'Removed from wishlist');
+        }
+        return true;
+      }
+      fetchWishlist();
+      if (!silent) {
         toast.error(data.message || 'Failed to remove item');
       }
+      return false;
     } catch (err) {
-      console.error('Error removing item:', err);
+      console.error(`Error removing ${type} from wishlist:`, err);
       fetchWishlist();
-      toast.error('Failed to remove item');
-    }
-  };
-
-  const handleRemoveDoctor = async (doctorId) => {
-    try {
-      setDoctorWishlist(prev => prev.filter(item => item.doctor_id !== doctorId));
-
-      const res = await fetch(`${API}/wishlist/doctor/remove/${doctorId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success('Doctor removed from wishlist');
-      } else {
-        fetchWishlist();
-        toast.error(data.message || 'Failed to remove doctor');
+      if (!silent) {
+        toast.error(isDoctor ? 'Failed to remove doctor' : 'Failed to remove item');
       }
-    } catch (err) {
-      console.error('Error removing doctor:', err);
-      fetchWishlist();
-      toast.error('Failed to remove doctor');
+      return false;
     }
   };
+
+  const handleRemoveItem = (medicineId) => removeFromWishlistByType('medicine', medicineId);
+
+  const handleRemoveDoctor = (doctorId) => removeFromWishlistByType('doctor', doctorId);
 
   const handleClearWishlist = async () => {
     if (wishlistItems.length === 0 && doctorWishlist.length === 0) return;
@@ -183,7 +189,8 @@ const Wishlist = () => {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Added to cart!');
+        await removeFromWishlistByType('medicine', medicineId, { silent: true });
+        toast.success('Added to cart & removed from wishlist!');
         fetchCart();
       } else {
         toast.error(data.message || 'Failed to add to cart');
@@ -198,7 +205,7 @@ const Wishlist = () => {
 
   const handleMoveAllToCart = async () => {
     const inStockItems = wishlistItems.filter(
-      item => item.medicine && item.medicine.stock_available > 0
+      item => item.medicine && item.medicine.stock_available > 0 && item.medicine.status === 'active'
     );
 
     if (inStockItems.length === 0) {
@@ -207,31 +214,71 @@ const Wishlist = () => {
     }
 
     setMovingAllLoading(true);
-    let addedCount = 0;
+    try {
+      // Try atomic backend bulk move first
+      const bulkRes = await fetch(`${API}/wishlist/move-all-to-cart`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
 
-    for (const item of inStockItems) {
-      try {
-        const res = await fetch(`${API}/cart/add`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ medicine_id: item.medicine_id, quantity: 1 })
-        });
-        const data = await res.json();
-        if (data.success) addedCount++;
-      } catch (e) {
-        // continue with other items
+      if (bulkRes.status !== 404) {
+        const bulkData = await bulkRes.json();
+        if (bulkRes.ok && bulkData.success) {
+          const movedSet = new Set((bulkData.moved_ids || []).map(String));
+          setWishlistItems(prev => prev.filter(w => !movedSet.has(String(w.medicine_id))));
+          await Promise.all([fetchWishlist({ silent: true }), fetchCart()]);
+          if ((bulkData.moved_count || 0) > 0) {
+            const skippedNote = bulkData.skipped_count > 0
+              ? ` (${bulkData.skipped_count} unavailable item kept)`
+              : '';
+            toast.success(`Moved ${bulkData.moved_count} medicine${bulkData.moved_count === 1 ? '' : 's'} to cart!${skippedNote}`);
+          } else {
+            toast.error(bulkData.message || 'Could not add items to cart.');
+          }
+          return;
+        }
       }
-    }
 
-    setMovingAllLoading(false);
-    fetchCart();
-    if (addedCount > 0) {
-      toast.success(`Added ${addedCount} items to your cart!`);
-    } else {
-      toast.error('Could not add items to cart.');
+      // Sequential fallback (avoids concurrent .save() VersionError on older servers)
+      const addedIds = [];
+      for (const item of inStockItems) {
+        try {
+          const medId = String(item.medicine_id);
+          const alreadyQty = cartItemMap[medId] || 0;
+          if (alreadyQty >= (item.medicine?.stock_available || 0)) {
+            addedIds.push(medId);
+            continue;
+          }
+          const res = await fetch(`${API}/cart/add`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ medicine_id: medId, quantity: 1 })
+          });
+          const data = await res.json();
+          if (data.success) addedIds.push(medId);
+        } catch {
+          // continue with other items
+        }
+      }
+
+      for (const id of addedIds) {
+        await removeFromWishlistByType('medicine', id, { silent: true });
+      }
+
+      await Promise.all([fetchWishlist({ silent: true }), fetchCart()]);
+      if (addedIds.length > 0) {
+        toast.success(`Moved ${addedIds.length} medicine${addedIds.length === 1 ? '' : 's'} to cart!`);
+      } else {
+        toast.error('Could not add items to cart.');
+      }
+    } finally {
+      setMovingAllLoading(false);
     }
   };
 
@@ -553,6 +600,14 @@ const Wishlist = () => {
         isOpen={isBookModalOpen}
         onClose={() => setIsBookModalOpen(false)}
         preselectedDoctorId={bookDoctorId}
+        onSuccess={async (bookedDocId) => {
+          const targetId = bookedDocId || bookDoctorId;
+          if (targetId) {
+            await removeFromWishlistByType('doctor', targetId, { silent: true });
+            await fetchWishlist({ silent: true });
+            toast.success('Appointment booked! Doctor removed from wishlist.');
+          }
+        }}
       />
     </div>
   );

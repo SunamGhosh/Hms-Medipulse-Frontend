@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Activity, Mail, Lock, User, Phone, MapPin,
   Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle2,
-  ShieldCheck, Zap, Key, X
+  ShieldCheck, Zap, Key, X, Gift
 } from 'lucide-react';
 import API_BASE_URL from '../config/api';
 import '../pages/Signup.css';
@@ -15,14 +15,22 @@ const SignupModal = ({ isOpen, onClose }) => {
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState('');
 
-  const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    phone: '',
-    address: '',
+  const [formData, setFormData] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const refFromUrl = params.get('ref') || localStorage.getItem('pendingReferralCode') || '';
+    if (params.get('ref')) {
+      localStorage.setItem('pendingReferralCode', params.get('ref').trim().toUpperCase());
+    }
+    return {
+      first_name: '',
+      last_name: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      phone: '',
+      address: '',
+      referral_code: refFromUrl.trim().toUpperCase(),
+    };
   });
 
   const [showPassword, setShowPassword] = useState(false);
@@ -136,12 +144,13 @@ const SignupModal = ({ isOpen, onClose }) => {
       const data = await response.json();
       if (response.ok) {
         setSuccessMsg('Account created successfully! Logging you in...');
-        localStorage.setItem('userToken', data.token);
+        if (data.token) localStorage.setItem('userToken', data.token);
         localStorage.setItem('userEmail', payload.email);
         localStorage.setItem('userName', data.user?.first_name || payload.email.split('@')[0]);
+        localStorage.removeItem('pendingReferralCode');
         setTimeout(() => {
           onClose();
-          navigate('/user/dashboard');
+          navigate(data.token ? '/user/dashboard' : '/login');
         }, 2000);
       } else {
         setErrorMsg(data.message || 'Registration failed. Please try again.');
@@ -309,6 +318,29 @@ const SignupModal = ({ isOpen, onClose }) => {
                     placeholder="Your home address" value={formData.address}
                     onChange={handleChange} autoComplete="street-address" />
                 </div>
+              </div>
+            </div>
+
+            {/* Optional Referral Code */}
+            <div className="signup-field">
+              <label htmlFor="referral_code">
+                Referral Code <span className="optional">(optional — extra 10% OFF)</span>
+              </label>
+              <div className="field-wrap">
+                <Gift size={15} className="field-icon" />
+                <input
+                  id="referral_code"
+                  name="referral_code"
+                  type="text"
+                  placeholder="Enter friend's referral code"
+                  value={formData.referral_code}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      referral_code: e.target.value.toUpperCase(),
+                    }))
+                  }
+                />
               </div>
             </div>
 

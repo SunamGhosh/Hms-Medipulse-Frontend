@@ -6,7 +6,7 @@
   width: 260px;
   flex-shrink: 0;
   background: #ffffff;
-  border-right: 1px solid #e8f5f3;
+  border-right: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -79,20 +79,22 @@
   background: #f1f5f9;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   color: #475569;
-  transition: all 0.2s;
+  transition: all 0.2s ease-in-out;
   flex-shrink: 0;
 }
 
 .ud-sidebar-toggle-btn:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: #0d9488;
+  color: #ffffff;
+  border-color: #0d9488;
+  transform: scale(1.05);
 }
 
 /* Nav items */

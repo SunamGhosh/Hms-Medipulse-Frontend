@@ -188,6 +188,14 @@ const PharmacyPage = () => {
       });
       const data = await response.json();
       if (data.success) {
+        if (wishlistIds.has(medicineId)) {
+          setWishlistIds(prev => {
+            const next = new Set(prev);
+            next.delete(medicineId);
+            return next;
+          });
+          setWishlistTotalItems(c => Math.max(0, c - 1));
+        }
         toast.success('Added to cart!');
         fetchCart();
       } else {

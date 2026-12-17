@@ -26,7 +26,12 @@ const UserLogin = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
+  const searchParams = new URLSearchParams(location.search);
+  const urlRefCode = (searchParams.get('ref') || localStorage.getItem('pendingReferralCode') || '').trim().toUpperCase();
+  if (searchParams.get('ref')) {
+    localStorage.setItem('pendingReferralCode', searchParams.get('ref').trim().toUpperCase());
+  }
+  const [isSignupModalOpen, setIsSignupModalOpen] = useState(Boolean(searchParams.get('ref')));
 
   // --- Forgot Password States ---
   const [isForgotPassword, setIsForgotPassword] = useState(location.state?.forgotPassword || false);
@@ -52,7 +57,11 @@ const UserLogin = () => {
       const response = await fetch(`${API_BASE_URL}/user/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+          ...(urlRefCode ? { referral_code: urlRefCode } : {}),
+        }),
       });
 
       const data = await response.json();
@@ -61,6 +70,8 @@ const UserLogin = () => {
         localStorage.setItem('userToken', data.token);
         localStorage.setItem('userEmail', email);
         localStorage.setItem('userName', data.user?.first_name || email.split('@')[0]);
+        localStorage.setItem('userProfileImg', data.user?.profile_img || '');
+        localStorage.removeItem('pendingReferralCode');
         navigate('/user/dashboard');
       } else {
         setErrorMsg(data.message || 'Invalid email or password. Please try again.');

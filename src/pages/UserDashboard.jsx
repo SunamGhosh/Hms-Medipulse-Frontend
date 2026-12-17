@@ -25,6 +25,8 @@ import UserSidebar from '../components/UserSidebar';
 import OrderListCard from '../components/OrderListCard';
 import OrderDetailsView from '../components/OrderDetailsView';
 import WelcomeCouponBanner, { CheckoutCouponCard } from '../components/WelcomeCouponCard';
+import AddressBookSection from '../components/AddressBookSection';
+import ProfileDropdown from '../components/ProfileDropdown';
 
 import API_BASE_URL from '../config/api';
 
@@ -595,7 +597,11 @@ const UserDashboard = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
-      if (res.ok) setUserProfile(data.user);
+      if (res.ok) {
+        setUserProfile(data.user);
+        localStorage.setItem('userProfileImg', data.user?.profile_img || '');
+        window.dispatchEvent(new CustomEvent('user-profile-updated', { detail: data.user }));
+      }
     } catch { /* silent */ }
   }, []);
 
@@ -621,6 +627,8 @@ const UserDashboard = () => {
         toast.success('Profile picture updated successfully!');
         if (data.updatedUser) {
           setUserProfile(data.updatedUser);
+          localStorage.setItem('userProfileImg', data.updatedUser.profile_img || '');
+          window.dispatchEvent(new CustomEvent('user-profile-updated', { detail: data.updatedUser }));
         } else {
           fetchProfile();
         }
@@ -1235,20 +1243,10 @@ Verification Status: Digitally Verified Medical Record
           </div>
           <div className="ud-hero-right">
             <div className="ud-date">
+              <CalendarDays size={14} style={{ color: '#0d9488', flexShrink: 0 }} />
               {new Date().toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}
             </div>
-            <div
-              className="ud-avatar"
-              onClick={() => setView(VIEWS.PROFILE)}
-              title="View Profile"
-              style={{ cursor: 'pointer', overflow: 'hidden', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              {userProfile?.profile_img ? (
-                <img src={userProfile.profile_img} alt="Profile Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                userName.charAt(0).toUpperCase()
-              )}
-            </div>
+            <ProfileDropdown onSelectView={(v) => setView(v)} />
           </div>
         </div>
 
@@ -2210,9 +2208,9 @@ Verification Status: Digitally Verified Medical Record
                       { label: 'Account Status', value: userProfile.status || 'active' },
                       { label: 'Member Since', value: formatDate(userProfile.createdAt) },
                     ].map((row) => (
-                      <div key={row.label} style={{ background: '#f8fafc', borderRadius: '10px', padding: '0.85rem 1.1rem', border: '1px solid #e2e8f0' }}>
-                        <div style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>{row.label}</div>
-                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '14px' }}>{row.value}</div>
+                      <div key={row.label} className="ud-profile-info-cell" style={{ background: '#f8fafc', borderRadius: '14px', padding: '1rem 1.25rem', border: '1.5px solid #e2e8f0' }}>
+                        <div className="ud-profile-cell-label" style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '4px' }}>{row.label}</div>
+                        <div className="ud-profile-cell-val" style={{ fontWeight: 700, color: '#0f172a', fontSize: '15px' }}>{row.value}</div>
                       </div>
                     ))}
                   </div>
@@ -2233,13 +2231,13 @@ Verification Status: Digitally Verified Medical Record
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                         {patients.map(p => (
-                          <div key={p._id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 1rem' }}>
-                            <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(135deg,#14b8a6,#0d9488)', color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <div key={p._id} className="ud-patient-mini-card" style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: '#fff', border: '1.5px solid #e2e8f0', borderRadius: '14px', padding: '0.9rem 1.15rem' }}>
+                            <div style={{ width: 40, height: 40, borderRadius: '12px', background: 'linear-gradient(135deg,#14b8a6,#0d9488)', color: '#fff', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                               {p.first_name?.[0]}
                             </div>
                             <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>{p.first_name} {p.last_name}</div>
-                              <div style={{ fontSize: '12px', color: '#64748b' }}>{p.relationship_to_user} • {p.gender} • {p.blood_group}</div>
+                              <div className="ud-patient-mini-name" style={{ fontWeight: 700, fontSize: '15px', color: '#0f172a' }}>{p.first_name} {p.last_name}</div>
+                              <div className="ud-patient-mini-meta" style={{ fontSize: '13px', color: '#475569' }}>{p.relationship_to_user} • {p.gender} • {p.blood_group}</div>
                             </div>
                             <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: p.status === 'active' ? '#f0fdf4' : '#fef2f2', color: p.status === 'active' ? '#16a34a' : '#ef4444' }}>
                               {p.status}
@@ -2248,6 +2246,15 @@ Verification Status: Digitally Verified Medical Record
                         ))}
                       </div>
                     )}
+                  </div>
+
+                  {/* Saved Addresses inside Profile */}
+                  <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.25rem' }}>
+                    <AddressBookSection
+                      token={getToken()}
+                      onAddressesChanged={fetchProfile}
+                      compact
+                    />
                   </div>
                 </div>
               ) : (
@@ -2269,7 +2276,7 @@ Verification Status: Digitally Verified Medical Record
       {/* ── Prescription Record Modal ── */}
       {showPrescriptionModal && (
         <div className="ud-modal-overlay" onClick={() => setShowPrescriptionModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div className="ud-modal-card" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: '20px', width: '100%', maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
+          <div className="ud-modal-card ud-dark-modal-card" onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: '20px', width: '100%', maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', border: '1px solid #e2e8f0' }}>
             <div style={{ background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)', color: '#fff', padding: '1.5rem 2rem', borderRadius: '20px 20px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
                 <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: '#99f6e4' }}>Official Prescription Record</span>
@@ -2299,22 +2306,22 @@ Verification Status: Digitally Verified Medical Record
               ) : selectedPrescription ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                   {/* Doctor Info */}
-                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.25rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                  <div className="ud-presc-info-box" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.25rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
                     <div>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Attending Doctor</span>
-                      <p style={{ margin: '2px 0 0', fontWeight: 800, color: '#0f172a' }}>
+                      <span className="ud-presc-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Attending Doctor</span>
+                      <p className="ud-presc-val" style={{ margin: '2px 0 0', fontWeight: 800, color: '#0f172a' }}>
                         Dr. {selectedPrescription.doctor_id?.first_name} {selectedPrescription.doctor_id?.last_name}
                       </p>
-                      <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#0d9488', fontWeight: 600 }}>
+                      <p className="ud-presc-spec" style={{ margin: '2px 0 0', fontSize: '12px', color: '#0d9488', fontWeight: 600 }}>
                         {selectedPrescription.doctor_id?.specialization || 'Specialist Doctor'}
                       </p>
                     </div>
                     <div>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Patient Name</span>
-                      <p style={{ margin: '2px 0 0', fontWeight: 800, color: '#0f172a' }}>
+                      <span className="ud-presc-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Patient Name</span>
+                      <p className="ud-presc-val" style={{ margin: '2px 0 0', fontWeight: 800, color: '#0f172a' }}>
                         {selectedPrescription.patient_id?.first_name} {selectedPrescription.patient_id?.last_name}
                       </p>
-                      <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b', textTransform: 'capitalize' }}>
+                      <p className="ud-presc-sub" style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b', textTransform: 'capitalize' }}>
                         {selectedPrescription.patient_gender || selectedPrescription.gender || selectedPrescription.patient_id?.gender || 'Patient'}
                         {(() => {
                           const displayAge = selectedPrescription.patient_age || selectedPrescription.age || (selectedPrescription.patient_id?.dob ? Math.floor((new Date() - new Date(selectedPrescription.patient_id.dob)) / (365.25 * 24 * 60 * 60 * 1000)) : '') || selectedPrescription.patient_id?.age;
@@ -2323,15 +2330,15 @@ Verification Status: Digitally Verified Medical Record
                       </p>
                     </div>
                     <div>
-                      <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Prescribed Date</span>
-                      <p style={{ margin: '2px 0 0', fontWeight: 800, color: '#0f172a' }}>
+                      <span className="ud-presc-label" style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Prescribed Date</span>
+                      <p className="ud-presc-val" style={{ margin: '2px 0 0', fontWeight: 800, color: '#0f172a' }}>
                         {formatDate(selectedPrescription.prescribed_date || selectedPrescription.createdAt)}
                       </p>
                     </div>
                     {selectedPrescription.follow_up_date && (
                       <div>
-                        <span style={{ fontSize: '11px', color: '#1e40af', fontWeight: 800, textTransform: 'uppercase' }}>Follow-up Date</span>
-                        <p style={{ margin: '2px 0 0', fontWeight: 800, color: '#1d4ed8' }}>
+                        <span className="ud-presc-follow-label" style={{ fontSize: '11px', color: '#1e40af', fontWeight: 800, textTransform: 'uppercase' }}>Follow-up Date</span>
+                        <p className="ud-presc-follow-val" style={{ margin: '2px 0 0', fontWeight: 800, color: '#1d4ed8' }}>
                           {formatDate(selectedPrescription.follow_up_date)}
                         </p>
                       </div>
@@ -2340,12 +2347,12 @@ Verification Status: Digitally Verified Medical Record
 
                   {/* Prescribed Medicines Table */}
                   <div>
-                    <h3 style={{ fontSize: '15px', color: '#0f172a', fontWeight: 800, marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <h3 className="ud-presc-heading" style={{ fontSize: '15px', color: '#0f172a', fontWeight: 800, marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Pill size={16} color="#0d9488" /> Prescribed Medicines
                     </h3>
                     {Array.isArray(selectedPrescription.medicines) && selectedPrescription.medicines.length > 0 ? (
-                      <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflowX: 'auto' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                      <div className="ud-presc-table-wrap" style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflowX: 'auto' }}>
+                        <table className="ud-presc-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                           <thead style={{ background: '#f1f5f9', color: '#334155' }}>
                             <tr>
                               <th style={{ padding: '10px 12px', textAlign: 'center', width: '50px' }}>Sl. No.</th>
@@ -2360,16 +2367,16 @@ Verification Status: Digitally Verified Medical Record
                           <tbody>
                             {selectedPrescription.medicines.map((med, idx) => (
                               <tr key={idx} style={{ borderTop: '1px solid #e2e8f0' }}>
-                                <td style={{ padding: '10px 12px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
-                                <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
+                                <td className="ud-presc-sl" style={{ padding: '10px 12px', textAlign: 'center', color: '#64748b', fontWeight: 600 }}>{idx + 1}</td>
+                                <td className="ud-presc-med-name" style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
                                   {med.medicine_name || 'Prescribed Medicine'}
                                   {med.strength ? <span style={{ fontSize: '11px', color: '#64748b', marginLeft: '4px', fontWeight: 400 }}>({med.strength})</span> : null}
                                 </td>
                                 <td style={{ padding: '10px 12px', color: '#334155' }}>{med.dosage || '1 Tablet'}</td>
                                 <td style={{ padding: '10px 12px', color: '#334155' }}>{med.frequency || 'Once a day'}</td>
                                 <td style={{ padding: '10px 12px', color: '#334155' }}>{med.duration || '5 Days'}</td>
-                                <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: '#0f172a' }}>{med.quantity || 1}</td>
-                                <td style={{ padding: '10px 12px', color: '#475569', fontStyle: med.instructions ? 'normal' : 'italic' }}>
+                                <td className="ud-presc-qty" style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: '#0f172a' }}>{med.quantity || 1}</td>
+                                <td className="ud-presc-instr" style={{ padding: '10px 12px', color: '#475569', fontStyle: med.instructions ? 'normal' : 'italic' }}>
                                   {med.instructions || 'After food'}
                                 </td>
                               </tr>
@@ -2378,15 +2385,15 @@ Verification Status: Digitally Verified Medical Record
                         </table>
                       </div>
                     ) : (
-                      <p style={{ fontSize: '13px', color: '#64748b' }}>No prescribed medicines listed.</p>
+                      <p className="ud-presc-empty" style={{ fontSize: '13px', color: '#64748b' }}>No prescribed medicines listed.</p>
                     )}
                   </div>
 
                   {/* Doctor Notes / Instructions */}
                   {selectedPrescription.general_instructions && (
-                    <div style={{ background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: '12px', padding: '1rem' }}>
-                      <span style={{ fontSize: '11px', fontWeight: 800, color: '#d48806', textTransform: 'uppercase' }}>Doctor's Advice / Notes:</span>
-                      <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#434343' }}>{selectedPrescription.general_instructions}</p>
+                    <div className="ud-presc-notes-box" style={{ background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: '12px', padding: '1rem' }}>
+                      <span className="ud-presc-notes-title" style={{ fontSize: '11px', fontWeight: 800, color: '#d48806', textTransform: 'uppercase' }}>Doctor's Advice / Notes:</span>
+                      <p className="ud-presc-notes-text" style={{ margin: '4px 0 0', fontSize: '13px', color: '#434343' }}>{selectedPrescription.general_instructions}</p>
                     </div>
                   )}
                 </div>
@@ -2405,7 +2412,7 @@ Verification Status: Digitally Verified Medical Record
           background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)',
           zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
         }}>
-          <div style={{
+          <div className="ud-dark-modal-card" style={{
             background: '#ffffff', borderRadius: '20px', width: '100%', maxWidth: '520px',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', overflow: 'hidden',
             border: '1px solid #e2e8f0', animation: 'fadeIn 0.2s ease-out'
@@ -2442,7 +2449,7 @@ Verification Status: Digitally Verified Medical Record
             {/* Content Body */}
             <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {/* Doctor & Appointment Summary Box */}
-              <div style={{
+              <div className="ud-dark-modal-subbox" style={{
                 background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: '14px', padding: '16px'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
@@ -2450,11 +2457,11 @@ Verification Status: Digitally Verified Medical Record
                     <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>
                       Dr. {paymentAppt.doctor_id?.first_name} {paymentAppt.doctor_id?.last_name}
                     </h4>
-                    <span style={{ fontSize: '12px', color: '#0d9488', fontWeight: 700 }}>
+                    <span className="ud-presc-spec" style={{ fontSize: '12px', color: '#0d9488', fontWeight: 700 }}>
                       {paymentAppt.doctor_id?.specialization || 'Specialist'}
                     </span>
                   </div>
-                  <span style={{
+                  <span className="ud-dark-modal-badge" style={{
                     background: '#f0fdfa', color: '#0d9488', border: '1px solid #99f6e4',
                     padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800,
                     textTransform: 'uppercase'
@@ -2463,7 +2470,7 @@ Verification Status: Digitally Verified Medical Record
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '10px', marginTop: '10px' }}>
+                <div className="ud-dark-modal-divider" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '10px', marginTop: '10px' }}>
                   <div>
                     <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', fontWeight: 700 }}>APPOINTMENT DATE</span>
                     <strong style={{ color: '#0f172a' }}>{formatDate(paymentAppt.appointment_date)}</strong>
@@ -2477,10 +2484,10 @@ Verification Status: Digitally Verified Medical Record
 
               {/* Payment Method Display */}
               <div>
-                <label style={{ fontSize: '13px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '10px' }}>
+                <label className="ud-dark-modal-label" style={{ fontSize: '13px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '10px' }}>
                   Payment Method:
                 </label>
-                <div style={{
+                <div className="ud-dark-modal-selected-box" style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   padding: '14px 16px', borderRadius: '12px',
                   border: '2px solid #0d9488', background: '#f0fdfa'
@@ -2498,7 +2505,7 @@ Verification Status: Digitally Verified Medical Record
                       <span style={{ fontSize: '12px', color: '#64748b' }}>UPI, Cards, Net Banking, Wallets (Razorpay)</span>
                     </div>
                   </div>
-                  <span style={{
+                  <span className="ud-dark-selected-pill" style={{
                     background: '#0d9488', color: '#fff', fontSize: '11px', fontWeight: 800,
                     padding: '3px 10px', borderRadius: '12px', textTransform: 'uppercase'
                   }}>
@@ -2534,11 +2541,11 @@ Verification Status: Digitally Verified Medical Record
                   : (canApplyModalCoupon ? Math.round(baseFee * 0.10 * 100) / 100 : 0);
                 const finalTotal = Math.max(0, Number((baseFee - discAmt).toFixed(2)));
                 return (
-                  <div style={{
+                  <div className="ud-dark-modal-subbox" style={{
                     background: '#f1f5f9', borderRadius: '12px', padding: '14px 16px',
                     display: 'flex', flexDirection: 'column', gap: '8px'
                   }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
+                    <div className="ud-dark-modal-fee-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
                       <span>Consultation Fee</span>
                       <span>₹{baseFee}</span>
                     </div>
@@ -2548,16 +2555,16 @@ Verification Status: Digitally Verified Medical Record
                         <span>-₹{discAmt.toFixed(2)}</span>
                       </div>
                     )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
+                    <div className="ud-dark-modal-fee-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
                       <span>Convenience & Taxes</span>
                       <span style={{ color: '#16a34a', fontWeight: 700 }}>FREE</span>
                     </div>
-                    <div style={{
+                    <div className="ud-dark-modal-total" style={{
                       display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800,
                       color: '#0f172a', borderTop: '1px solid #cbd5e1', paddingTop: '8px', marginTop: '4px'
                     }}>
                       <span>Total Amount</span>
-                      <span style={{ color: '#0d9488' }}>₹{finalTotal}</span>
+                      <span className="ud-presc-spec" style={{ color: '#0d9488' }}>₹{finalTotal}</span>
                     </div>
                   </div>
                 );
@@ -2565,13 +2572,14 @@ Verification Status: Digitally Verified Medical Record
             </div>
 
             {/* Modal Actions */}
-            <div style={{
+            <div className="ud-dark-modal-footer" style={{
               padding: '16px 24px 20px', background: '#f8fafc', borderTop: '1px solid #e2e8f0',
               display: 'flex', justifyContent: 'flex-end', gap: '12px'
             }}>
               <button
                 disabled={processingPayment}
                 onClick={() => { setShowPaymentModal(false); setPaymentAppt(null); setApplyApptCoupon(false); }}
+                className="ud-dark-modal-cancel"
                 style={{
                   padding: '10px 20px', borderRadius: '10px', border: '1px solid #cbd5e1',
                   background: '#ffffff', color: '#475569', fontWeight: 700, fontSize: '14px',
@@ -2630,7 +2638,7 @@ Verification Status: Digitally Verified Medical Record
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)',
             zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
           }} onClick={() => setShowFollowUpModal(false)}>
-            <div style={{
+            <div className="ud-dark-modal-card" style={{
               background: '#ffffff', borderRadius: '20px', width: '100%', maxWidth: '520px',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', overflow: 'hidden', border: '1px solid #e2e8f0'
             }} onClick={e => e.stopPropagation()}>
@@ -2665,13 +2673,13 @@ Verification Status: Digitally Verified Medical Record
                 <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   
                   {/* Doctor & Fee Summary Card */}
-                  <div style={{ background: '#f0fdfa', border: '1.5px solid #99f6e4', borderRadius: '14px', padding: '16px' }}>
+                  <div className="ud-dark-modal-selected-box" style={{ background: '#f0fdfa', border: '1.5px solid #99f6e4', borderRadius: '14px', padding: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
                         <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#0f172a' }}>{docName}</h4>
-                        <span style={{ fontSize: '12px', color: '#0d9488', fontWeight: 700 }}>{docSpec}</span>
+                        <span className="ud-presc-spec" style={{ fontSize: '12px', color: '#0d9488', fontWeight: 700 }}>{docSpec}</span>
                       </div>
-                      <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
+                      <span className="ud-dark-free-badge" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
                         FREE (₹0 Fee)
                       </span>
                     </div>
@@ -2690,7 +2698,7 @@ Verification Status: Digitally Verified Medical Record
                     const maxDateStr = assignedDocDate ? new Date(assignedDocDate).toISOString().split('T')[0] : '';
                     return (
                       <div>
-                        <label style={{ fontSize: '13px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                        <label className="ud-dark-modal-label" style={{ fontSize: '13px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px' }}>
                           Select Follow-Up Date *
                         </label>
                         <input
@@ -2714,7 +2722,7 @@ Verification Status: Digitally Verified Medical Record
                   {/* Time Slot Picker */}
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                      <label style={{ fontSize: '13px', fontWeight: 800, color: '#334155', margin: 0 }}>
+                      <label className="ud-dark-modal-label" style={{ fontSize: '13px', fontWeight: 800, color: '#334155', margin: 0 }}>
                         Select Time Slot (30 Mins) *
                       </label>
                       {loadingFollowUpSlots && (
@@ -2735,6 +2743,7 @@ Verification Status: Digitally Verified Medical Record
                             type="button"
                             disabled={isDisabled}
                             onClick={() => !isDisabled && setFollowUpForm({ ...followUpForm, follow_up_time: t24 })}
+                            className={`ud-slot-btn${isSelected ? ' selected' : isBooked ? ' booked' : isPassed ? ' passed' : ''}`}
                             style={{
                               padding: '8px 4px', borderRadius: '8px',
                               border: `1.5px solid ${isSelected ? '#0d9488' : isBooked ? '#fecdd3' : isDisabled ? '#e2e8f0' : '#cbd5e1'}`,
@@ -2757,7 +2766,7 @@ Verification Status: Digitally Verified Medical Record
 
                   {/* Notes / Reason */}
                   <div>
-                    <label style={{ fontSize: '13px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                    <label className="ud-dark-modal-label" style={{ fontSize: '13px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px' }}>
                       Follow-Up Reason / Query Details <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <textarea
@@ -2772,8 +2781,9 @@ Verification Status: Digitally Verified Medical Record
 
                 </div>
 
-                <div style={{ padding: '16px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                <div className="ud-dark-modal-footer" style={{ padding: '16px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                   <button type="button" onClick={() => setShowFollowUpModal(false)}
+                    className="ud-dark-modal-cancel"
                     style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', fontWeight: 700, fontSize: '14px', cursor: 'pointer' }}>
                     Cancel
                   </button>

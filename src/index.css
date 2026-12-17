@@ -178,3 +178,638 @@ ul {
   box-shadow: 0 4px 10px rgba(13, 148, 136, 0.25);
   color: white;
 }
+
+/* =========================================================
+   Dark Mode Theme (toggled from ProfileDropdown Theme button)
+   High-contrast dark surfaces, crisp #334155 borders & legible text
+   ========================================================= */
+html[data-theme="dark"] {
+  --bg-color: #0b1220;
+  --bg-card: #111827;
+  --bg-card-solid: #111827;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-color: #334155;
+  --accent-color: #134e4a;
+  color-scheme: dark;
+}
+
+/* 1. Root page canvases */
+html[data-theme="dark"] body,
+html[data-theme="dark"] .home-container,
+html[data-theme="dark"] .about-wrapper,
+html[data-theme="dark"] .dp-container,
+html[data-theme="dark"] .pp-container,
+html[data-theme="dark"] .wl-container,
+html[data-theme="dark"] .ud-container,
+html[data-theme="dark"] .mo-page,
+html[data-theme="dark"] .hc-page,
+html[data-theme="dark"] .cart-page {
+  background: #0b1220 !important;
+  background-image: none !important;
+  color: #f8fafc !important;
+}
+
+/* 2. Top Navbars & Sidebars */
+html[data-theme="dark"] .home-navbar,
+html[data-theme="dark"] .about-nav,
+html[data-theme="dark"] .dp-navbar,
+html[data-theme="dark"] .pp-navbar,
+html[data-theme="dark"] .wl-navbar,
+html[data-theme="dark"] .mo-navbar,
+html[data-theme="dark"] .hc-navbar,
+html[data-theme="dark"] .cart-navbar,
+html[data-theme="dark"] .ud-sidebar,
+html[data-theme="dark"] .mo-left-sidebar,
+html[data-theme="dark"] .dp-sidebar,
+html[data-theme="dark"] .pp-sidebar {
+  background: #111827 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-sidebar-brand,
+html[data-theme="dark"] .ud-sidebar-brand-name,
+html[data-theme="dark"] .nav-link,
+html[data-theme="dark"] .nav-logo-text,
+html[data-theme="dark"] .mo-nav-back,
+html[data-theme="dark"] .cart-nav-back,
+html[data-theme="dark"] .wl-breadcrumb-link,
+html[data-theme="dark"] .wl-page-title,
+html[data-theme="dark"] .dp-page-title,
+html[data-theme="dark"] .pp-page-title {
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .mo-nav-count,
+html[data-theme="dark"] .cart-nav-title {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ud-nav-item,
+html[data-theme="dark"] .mo-sidebar-link,
+html[data-theme="dark"] .dp-specialty-item,
+html[data-theme="dark"] .pp-cat-item,
+html[data-theme="dark"] .pp-category-item {
+  color: #cbd5e1 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .ud-nav-item:hover,
+html[data-theme="dark"] .ud-nav-item.active,
+html[data-theme="dark"] .mo-sidebar-link:hover,
+html[data-theme="dark"] .mo-sidebar-link.active,
+html[data-theme="dark"] .dp-specialty-item:hover,
+html[data-theme="dark"] .dp-specialty-item.active,
+html[data-theme="dark"] .pp-cat-item:hover,
+html[data-theme="dark"] .pp-cat-item.active,
+html[data-theme="dark"] .pp-category-item:hover,
+html[data-theme="dark"] .pp-category-item.active {
+  background: rgba(20, 184, 166, 0.16) !important;
+  color: #2dd4bf !important;
+  border-left-color: #14b8a6 !important;
+}
+
+html[data-theme="dark"] .nav-link.active,
+html[data-theme="dark"] .nav-link:hover {
+  color: #2dd4bf !important;
+}
+
+/* 3. Primary Cards, Sections, Grid Tiles & Modals */
+html[data-theme="dark"] .ud-hero,
+html[data-theme="dark"] .ud-section,
+html[data-theme="dark"] .ud-stat-card,
+html[data-theme="dark"] .ud-action-card,
+html[data-theme="dark"] .ud-appt-card,
+html[data-theme="dark"] .ud-appt-filters-card,
+html[data-theme="dark"] .ud-appt-filters-wrap,
+html[data-theme="dark"] .dp-doctor-card,
+html[data-theme="dark"] .dp-no-doctors,
+html[data-theme="dark"] .pp-med-card,
+html[data-theme="dark"] .pp-medicine-card,
+html[data-theme="dark"] .pp-no-meds,
+html[data-theme="dark"] .wl-card,
+html[data-theme="dark"] .wl-empty,
+html[data-theme="dark"] .wl-empty-box,
+html[data-theme="dark"] .cart-empty,
+html[data-theme="dark"] .mo-item-card,
+html[data-theme="dark"] .mo-inner-order-shell,
+html[data-theme="dark"] .mo-details-card,
+html[data-theme="dark"] .mo-addr-card,
+html[data-theme="dark"] .mo-addr-header-row,
+html[data-theme="dark"] .mo-addr-empty,
+html[data-theme="dark"] .mo-addr-modal-card,
+html[data-theme="dark"] .mo-track-modal,
+html[data-theme="dark"] .mo-empty,
+html[data-theme="dark"] .hc-manage-card,
+html[data-theme="dark"] .hc-order-card,
+html[data-theme="dark"] .hc-detail-header-card,
+html[data-theme="dark"] .hc-ticket-form,
+html[data-theme="dark"] .hc-ticket-card,
+html[data-theme="dark"] .hc-faq-item,
+html[data-theme="dark"] .hc-faq-q,
+html[data-theme="dark"] .hc-empty-box,
+html[data-theme="dark"] .hc-modal-card,
+html[data-theme="dark"] .cart-items-card,
+html[data-theme="dark"] .cart-address-card,
+html[data-theme="dark"] .address-box,
+html[data-theme="dark"] .bill-details-card,
+html[data-theme="dark"] .cart-payment-card,
+html[data-theme="dark"] .cart-policy-card,
+html[data-theme="dark"] .order-confirmed-card,
+html[data-theme="dark"] .address-modal-container,
+html[data-theme="dark"] .cart-delete-modal,
+html[data-theme="dark"] .bam-card,
+html[data-theme="dark"] .signup-card,
+html[data-theme="dark"] .profile-dropdown-menu {
+  background: #111827 !important;
+  border: 1px solid #334155 !important;
+  color: #f8fafc !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* 4. Nested Boxes, Sub-cards, Track Headers & Inner Grids */
+html[data-theme="dark"] .hc-main-panel,
+html[data-theme="dark"] .checkout-pipeline-header,
+html[data-theme="dark"] .ud-section-header,
+html[data-theme="dark"] .ud-date-filter-bar,
+html[data-theme="dark"] .ud-appt-date-bar,
+html[data-theme="dark"] .ud-profile-info-cell,
+html[data-theme="dark"] .ud-patient-mini-card,
+html[data-theme="dark"] .ud-appt-followup-box,
+html[data-theme="dark"] .ud-appt-followup-grid,
+html[data-theme="dark"] .ud-hero-right .ud-date,
+html[data-theme="dark"] .mo-coupon-code-box,
+html[data-theme="dark"] .mo-nested-item-box,
+html[data-theme="dark"] .mo-nested-item-btn,
+html[data-theme="dark"] .mo-product-rating-card.compact,
+html[data-theme="dark"] .mo-review-box,
+html[data-theme="dark"] .mo-details-subblock,
+html[data-theme="dark"] .mo-breakup-panel,
+html[data-theme="dark"] .mo-details-other-item-row,
+html[data-theme="dark"] .mo-delivery-option-btn,
+html[data-theme="dark"] .mo-exchange-gate.closed,
+html[data-theme="dark"] .mo-condition-checkbox-row,
+html[data-theme="dark"] .mo-addr-modal-header,
+html[data-theme="dark"] .mo-track-modal-header,
+html[data-theme="dark"] .hc-order-item-btn,
+html[data-theme="dark"] .hc-detail-item-strip,
+html[data-theme="dark"] .hc-modal-head,
+html[data-theme="dark"] .wl-card-image-box.wl-doctor-image-box,
+html[data-theme="dark"] .wl-card-image-box,
+html[data-theme="dark"] .pp-med-img-box,
+html[data-theme="dark"] .pp-medicine-image-wrapper,
+html[data-theme="dark"] .cart-delete-item-preview,
+html[data-theme="dark"] .dp-doctor-image-wrapper {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .wl-empty-icon-wrap {
+  background: #3b1219 !important;
+  box-shadow: 0 8px 24px rgba(225, 29, 72, 0.25) !important;
+}
+
+html[data-theme="dark"] .mo-delivery-rating-card,
+html[data-theme="dark"] .mo-exchange-gate.requested {
+  background: #0f292e !important;
+  border-color: #0d9488 !important;
+}
+
+html[data-theme="dark"] .mo-addr-card.default {
+  background: #0f292e !important;
+  border-color: #14b8a6 !important;
+}
+
+/* 5. Grid lines, Dividers, Borders & Table Cells */
+html[data-theme="dark"] .wl-header-bar,
+html[data-theme="dark"] .wl-card-footer,
+html[data-theme="dark"] .hc-top-header,
+html[data-theme="dark"] .hc-sidebar-divider,
+html[data-theme="dark"] .mo-extras-wrapper,
+html[data-theme="dark"] .mo-details-payment-row,
+html[data-theme="dark"] .bill-divider,
+html[data-theme="dark"] .cart-item-row,
+html[data-theme="dark"] .ud-activity-item,
+html[data-theme="dark"] .profile-dropdown-divider,
+html[data-theme="dark"] .ud-table th,
+html[data-theme="dark"] .ud-table td {
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .hc-sidebar-divider,
+html[data-theme="dark"] .bill-divider,
+html[data-theme="dark"] .profile-dropdown-divider {
+  background: #334155 !important;
+}
+
+html[data-theme="dark"] .ud-table th {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ud-table tr:hover td {
+  background: rgba(30, 41, 59, 0.7) !important;
+}
+
+/* 6. Text Hierarchy & Readability */
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] h4,
+html[data-theme="dark"] .profile-name,
+html[data-theme="dark"] .ud-hero-title,
+html[data-theme="dark"] .ud-stat-value,
+html[data-theme="dark"] .ud-section-title,
+html[data-theme="dark"] .ud-action-text strong,
+html[data-theme="dark"] .ud-activity-title,
+html[data-theme="dark"] .ud-appt-doc-name,
+html[data-theme="dark"] .ud-appt-fee-val,
+html[data-theme="dark"] .ud-profile-cell-val,
+html[data-theme="dark"] .ud-patient-mini-name,
+html[data-theme="dark"] .wl-card-title,
+html[data-theme="dark"] .wl-card-price,
+html[data-theme="dark"] .wl-section-head h2,
+html[data-theme="dark"] .wl-empty-title,
+html[data-theme="dark"] .cart-empty h2,
+html[data-theme="dark"] .dp-doctor-name,
+html[data-theme="dark"] .pp-med-name,
+html[data-theme="dark"] .pp-medicine-name,
+html[data-theme="dark"] .pp-med-price,
+html[data-theme="dark"] .pp-price,
+html[data-theme="dark"] .mo-nested-brand,
+html[data-theme="dark"] .mo-details-product-title,
+html[data-theme="dark"] .mo-details-price-amount,
+html[data-theme="dark"] .mo-breakup-line.total,
+html[data-theme="dark"] .mo-details-payment-mode,
+html[data-theme="dark"] .mo-details-expiry-value,
+html[data-theme="dark"] .mo-addr-title,
+html[data-theme="dark"] .mo-addr-line-main,
+html[data-theme="dark"] .mo-addr-pin-badge,
+html[data-theme="dark"] .hc-main-title,
+html[data-theme="dark"] .hc-manage-title,
+html[data-theme="dark"] .hc-item-brand,
+html[data-theme="dark"] .hc-ticket-subject,
+html[data-theme="dark"] .bill-row.grand-total,
+html[data-theme="dark"] .bill-row .amount,
+html[data-theme="dark"] .mo-review-label {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-hero-sub,
+html[data-theme="dark"] .ud-stat-label,
+html[data-theme="dark"] .ud-stat-sub,
+html[data-theme="dark"] .ud-action-text span,
+html[data-theme="dark"] .ud-activity-meta,
+html[data-theme="dark"] .ud-appt-meta-item,
+html[data-theme="dark"] .ud-profile-cell-label,
+html[data-theme="dark"] .ud-patient-mini-meta,
+html[data-theme="dark"] .mo-coupon-desc,
+html[data-theme="dark"] .wl-page-subtitle,
+html[data-theme="dark"] .wl-card-generic,
+html[data-theme="dark"] .wl-card-specs,
+html[data-theme="dark"] .wl-empty-desc,
+html[data-theme="dark"] .wl-loading-box,
+html[data-theme="dark"] .cart-empty p,
+html[data-theme="dark"] .cart-loading,
+html[data-theme="dark"] .cart-delete-subtitle,
+html[data-theme="dark"] .cart-delete-item-preview p,
+html[data-theme="dark"] .dp-page-subtitle,
+html[data-theme="dark"] .dp-doctor-credentials,
+html[data-theme="dark"] .dp-stat,
+html[data-theme="dark"] .pp-page-subtitle,
+html[data-theme="dark"] .pp-med-generic,
+html[data-theme="dark"] .pp-stock,
+html[data-theme="dark"] .mo-status-sub-text,
+html[data-theme="dark"] .mo-nested-desc,
+html[data-theme="dark"] .mo-nested-price-qty,
+html[data-theme="dark"] .mo-details-product-sub,
+html[data-theme="dark"] .mo-details-sublabel,
+html[data-theme="dark"] .mo-details-contact-line,
+html[data-theme="dark"] .mo-details-address-text,
+html[data-theme="dark"] .mo-breakup-line,
+html[data-theme="dark"] .mo-details-meta-row,
+html[data-theme="dark"] .mo-addr-sub,
+html[data-theme="dark"] .mo-addr-line-sub,
+html[data-theme="dark"] .mo-rating-subhint,
+html[data-theme="dark"] .hc-main-sub,
+html[data-theme="dark"] .hc-manage-sub,
+html[data-theme="dark"] .hc-panel-heading,
+html[data-theme="dark"] .hc-sidebar-label,
+html[data-theme="dark"] .hc-sidebar-item,
+html[data-theme="dark"] .hc-item-sub,
+html[data-theme="dark"] .hc-status-date,
+html[data-theme="dark"] .hc-ticket-msg,
+html[data-theme="dark"] .hc-faq-a,
+html[data-theme="dark"] .bill-row .label,
+html[data-theme="dark"] .cart-item-meta,
+html[data-theme="dark"] .profile-email {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .mo-order-id-code {
+  background: #0f172a !important;
+  color: #2dd4bf !important;
+  border: 1px solid #334155 !important;
+}
+
+/* 7. Buttons, Tabs & Pills in Dark Mode */
+html[data-theme="dark"] .wl-tab-btn,
+html[data-theme="dark"] .wl-btn-clear,
+html[data-theme="dark"] .wl-remove-btn,
+html[data-theme="dark"] .mo-action-btn-flat,
+html[data-theme="dark"] .mo-exchange-wide-btn,
+html[data-theme="dark"] .mo-addr-btn-secondary,
+html[data-theme="dark"] .mo-details-back-btn,
+html[data-theme="dark"] .hc-filter-chip,
+html[data-theme="dark"] .hc-topic-chip,
+html[data-theme="dark"] .hc-secondary-btn,
+html[data-theme="dark"] .hc-back-link,
+html[data-theme="dark"] .hc-orders-btn,
+html[data-theme="dark"] .ud-status-tab,
+html[data-theme="dark"] .ud-date-tab,
+html[data-theme="dark"] .ud-appt-filter-btn,
+html[data-theme="dark"] .ud-date-pill,
+html[data-theme="dark"] .ud-appt-reset-btn,
+html[data-theme="dark"] .mo-coupon-tab,
+html[data-theme="dark"] .ud-sidebar-toggle-btn,
+html[data-theme="dark"] .dp-header-action-btn,
+html[data-theme="dark"] .pp-header-action-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .wl-tab-btn.active,
+html[data-theme="dark"] .hc-filter-chip.active,
+html[data-theme="dark"] .hc-topic-chip.active,
+html[data-theme="dark"] .ud-status-tab.active,
+html[data-theme="dark"] .ud-date-tab.active,
+html[data-theme="dark"] .ud-appt-filter-btn.active,
+html[data-theme="dark"] .ud-date-pill.active,
+html[data-theme="dark"] .mo-coupon-tab.active {
+  background: #0d9488 !important;
+  border-color: #14b8a6 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .wl-doctor-mode,
+html[data-theme="dark"] .ud-appt-mode-pill,
+html[data-theme="dark"] .ud-appt-spec-badge,
+html[data-theme="dark"] .ud-appt-filter-count,
+html[data-theme="dark"] .ud-date-count,
+html[data-theme="dark"] .ud-appt-meet-time-pill {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ud-appt-filter-btn.active .ud-appt-filter-count,
+html[data-theme="dark"] .ud-date-pill.active .ud-date-count {
+  background: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .ud-appt-actions-bar {
+  border-top-color: #334155 !important;
+}
+
+html[data-theme="dark"] .profile-dropdown-item {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .profile-dropdown-item svg {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .profile-dropdown-item:hover,
+html[data-theme="dark"] .profile-logout-item:hover {
+  background: #1e293b !important;
+  color: #ffffff !important;
+}
+
+/* 8. Inputs, Selects, Search Bars */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] .dp-search-box-container,
+html[data-theme="dark"] .pp-search-box-container,
+html[data-theme="dark"] .hc-faq-search {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* 9. Prescription & Appointment Modals in Dark Mode */
+html[data-theme="dark"] .ud-dark-modal-card {
+  background: #111827 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-presc-info-box,
+html[data-theme="dark"] .ud-dark-modal-subbox {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ud-presc-label,
+html[data-theme="dark"] .ud-presc-sub,
+html[data-theme="dark"] .ud-presc-empty {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .ud-presc-val {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-presc-spec {
+  color: #2dd4bf !important;
+}
+
+html[data-theme="dark"] .ud-presc-follow-label {
+  color: #93c5fd !important;
+}
+
+html[data-theme="dark"] .ud-presc-follow-val {
+  color: #60a5fa !important;
+}
+
+html[data-theme="dark"] .ud-presc-heading {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-presc-table-wrap {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table thead {
+  background: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table th {
+  color: #f1f5f9 !important;
+  border-bottom: 1px solid #334155 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table tbody tr {
+  border-top-color: #334155 !important;
+  background: #0f172a !important;
+}
+
+html[data-theme="dark"] .ud-presc-table tbody tr:nth-child(even) {
+  background: #131c31 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table td {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table td.ud-presc-sl {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table td.ud-presc-med-name,
+html[data-theme="dark"] .ud-presc-table td.ud-presc-qty {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .ud-presc-table td.ud-presc-med-name span {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .ud-presc-table td.ud-presc-instr {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ud-presc-notes-box {
+  background: #29200b !important;
+  border-color: #78350f !important;
+}
+
+html[data-theme="dark"] .ud-presc-notes-title {
+  color: #fbbf24 !important;
+}
+
+html[data-theme="dark"] .ud-presc-notes-text {
+  color: #fef3c7 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-selected-box {
+  background: #0f2928 !important;
+  border-color: #0d9488 !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-selected-box strong,
+html[data-theme="dark"] .ud-dark-modal-selected-box h4 {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-selected-box span {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-selected-box span.ud-dark-selected-pill {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-selected-box span.ud-presc-spec {
+  color: #2dd4bf !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-selected-box span.ud-dark-free-badge {
+  background: #064e3b !important;
+  border-color: #059669 !important;
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-badge {
+  background: #0f2928 !important;
+  border-color: #0d9488 !important;
+  color: #2dd4bf !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-divider {
+  border-top-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-divider strong,
+html[data-theme="dark"] .ud-dark-modal-total {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-total {
+  border-top-color: #475569 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-fee-row {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-label {
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-footer {
+  background: #0f172a !important;
+  border-top-color: #334155 !important;
+}
+
+html[data-theme="dark"] .ud-dark-modal-cancel {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .ud-slot-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .ud-slot-btn.selected {
+  background: #0d9488 !important;
+  border-color: #14b8a6 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .ud-slot-btn.booked {
+  background: #3b1219 !important;
+  border-color: #881337 !important;
+  color: #fda4af !important;
+}
+
+html[data-theme="dark"] .ud-slot-btn.passed {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #64748b !important;
+}
+
+html[data-theme="dark"] .cart-delete-close-btn {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .cart-delete-btn-remove {
+  background: #3b1219 !important;
+  border-color: #881337 !important;
+  color: #fda4af !important;
+}
+
+html[data-theme="dark"] .cart-delete-btn-remove:hover:not(:disabled) {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+}

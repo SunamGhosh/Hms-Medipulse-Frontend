@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login'; // Admin Login
 import UserLogin from './pages/UserLogin'; // Patient Login
@@ -31,6 +31,9 @@ import DeliveryAuth from './pages/DeliveryAuth';
 import DeliveryDashboard from './pages/DeliveryDashboard';
 import OrdersList from './pages/OrdersList';
 import ContactUs from './pages/ContactUs';
+import SavedAddresses from './pages/SavedAddresses';
+import Coupons from './pages/Coupons';
+import ReferFriend from './pages/ReferFriend';
 
 import Chatbot from './components/Chatbot';
 import { Toaster } from 'react-hot-toast';
@@ -39,6 +42,11 @@ function App() {
   const location = useLocation();
   const hideChatbotPaths = ['/admin', '/doctor', '/pharmacist', '/video-call'];
   const shouldShowChatbot = !hideChatbotPaths.some(path => location.pathname.startsWith(path));
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('medipulseTheme') === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+  }, []);
 
   return (
     <>
@@ -61,6 +69,9 @@ function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/my-orders" element={<MyOrders />} />
+        <Route path="/addresses" element={<SavedAddresses />} />
+        <Route path="/coupons" element={<Coupons />} />
+        <Route path="/refer" element={<ReferFriend />} />
         <Route path="/contact" element={<ContactUs />} />
         <Route path="/login" element={<UserLogin />} />
         <Route path="/admin/login" element={<Login />} />
