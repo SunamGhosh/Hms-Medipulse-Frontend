@@ -22,6 +22,9 @@ import './PharmacyPage.css';
 import BookAppointmentModal from '../components/BookAppointmentModal';
 import DoctorLocationMapModal from '../components/DoctorLocationMapModal';
 import UserSidebar from '../components/UserSidebar';
+import OrderListCard from '../components/OrderListCard';
+import OrderDetailsView from '../components/OrderDetailsView';
+import WelcomeCouponBanner, { CheckoutCouponCard } from '../components/WelcomeCouponCard';
 
 import API_BASE_URL from '../config/api';
 
@@ -80,8 +83,15 @@ const UserDashboard = () => {
     }
   }, [location.state]);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
+  const [selectedOrderTarget, setSelectedOrderTarget] = useState(null);
   const [trackingModalItem, setTrackingModalItem] = useState(null);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (view !== VIEWS.ORDERS) {
+      setSelectedOrderTarget(null);
+    }
+  }, [view]);
 
   const handleTrackItem = (flatItem) => {
     setTrackingModalItem(flatItem);
@@ -117,6 +127,8 @@ const UserDashboard = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentAppt, setPaymentAppt] = useState(null);
   const [processingPayment, setProcessingPayment] = useState(false);
+  const [couponEligibility, setCouponEligibility] = useState(null);
+  const [applyApptCoupon, setApplyApptCoupon] = useState(false);
 
   /* ── Follow-up Request Modal State ── */
   const [userApptFilter, setUserApptFilter] = useState('all');
@@ -623,10 +635,10 @@ const UserDashboard = () => {
     }
   };
 
-  const fetchOrders = useCallback(async () => {
+  const fetchOrders = useCallback(async (silent = false) => {
     const token = getToken();
     if (!token) return;
-    setOrdersLoading(true);
+    if (!silent) setOrdersLoading(true);
     try {
       const res = await fetch(`${API}/api/payment/my-orders`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -634,7 +646,9 @@ const UserDashboard = () => {
       const data = await res.json();
       if (res.ok) setOrders(data.orders || []);
     } catch { /* silent */ }
-    finally { setOrdersLoading(false); }
+    finally {
+      if (!silent) setOrdersLoading(false);
+    }
   }, []);
 
   /* ── remove order ── */
@@ -697,15 +711,29 @@ const UserDashboard = () => {
     return () => window.removeEventListener('order-status-updated', handleOrderStatusUpdated);
   }, []);
 
+  const fetchCouponEligibility = useCallback(async () => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(`${API}/api/payment/coupon-eligibility`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) setCouponEligibility(data);
+    } catch { /* silent */ }
+  }, []);
+
   useEffect(() => {
     fetchAppointments();
     fetchPatients();
     fetchProfile();
     fetchOrders();
     fetchMyPatientPrescriptions();
+    fetchCouponEligibility();
 
     const pollInterval = setInterval(() => {
       fetchAppointments(true);
+      fetchOrders(true);
     }, 5000);
 
     const handleResize = () => {
@@ -719,12 +747,13 @@ const UserDashboard = () => {
       clearInterval(pollInterval);
       window.removeEventListener('resize', handleResize);
     };
-  }, [fetchAppointments, fetchPatients, fetchProfile, fetchOrders, fetchMyPatientPrescriptions]);
+  }, [fetchAppointments, fetchPatients, fetchProfile, fetchOrders, fetchMyPatientPrescriptions, fetchCouponEligibility]);
 
   /* refresh after booking */
   const handleBookClose = () => {
     setIsBookModalOpen(false);
     fetchAppointments();
+    fetchCouponEligibility();
   };
 
   /* ── cancel appointment ── */
@@ -865,13 +894,23 @@ const UserDashboard = () => {
       return;
     }
     setProcessingPayment(true);
+    const canApplyCoupon = !paymentAppt.coupon_code && Boolean(couponEligibility?.firstAppointmentEligible) && applyApptCoupon;
+    const baseFee = Number(paymentAppt.consultation_fee || 0);
+    const payableFee = canApplyCoupon
+      ? Math.max(0, Number((baseFee - Math.round(baseFee * 0.10 * 100) / 100).toFixed(2)))
+      : baseFee;
 
     // Online Digital Payment via Razorpay
     try {
       const res = await fetch(`${API}/api/payment/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ amount: paymentAppt.consultation_fee, appointment_id: paymentAppt._id })
+        body: JSON.stringify({
+          amount: payableFee,
+          appointment_id: paymentAppt._id,
+          apply_coupon: canApplyCoupon,
+          coupon_code: canApplyCoupon ? 'WELCOME10' : ''
+        })
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -896,7 +935,9 @@ const UserDashboard = () => {
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
-                appointment_id: paymentAppt._id
+                appointment_id: paymentAppt._id,
+                apply_coupon: canApplyCoupon,
+                coupon_code: canApplyCoupon ? 'WELCOME10' : ''
               })
             });
             const verifyData = await verifyRes.json();
@@ -904,7 +945,9 @@ const UserDashboard = () => {
               toast.success('Payment verified successfully! Appointment confirmed.');
               setShowPaymentModal(false);
               setPaymentAppt(null);
+              setApplyApptCoupon(false);
               fetchAppointments();
+              fetchCouponEligibility();
             } else {
               toast.error(verifyData.message || 'Payment verification failed');
             }
@@ -1229,6 +1272,13 @@ Verification Status: Digitally Verified Medical Record
                 </div>
               ))}
             </section>
+
+            {/* Welcome 10% Coupon Banner for New Users */}
+            <WelcomeCouponBanner
+              eligibility={couponEligibility}
+              onOrderClick={() => navigate('/pharmacy')}
+              onBookAppointmentClick={() => setIsBookModalOpen(true)}
+            />
 
             {/* Quick Actions */}
             <section className="ud-section">
@@ -1999,105 +2049,39 @@ Verification Status: Digitally Verified Medical Record
                     <Pill size={16} /> Order Medicine
                   </Link>
                 </div>
+              ) : selectedOrderTarget && orders.find(o => o._id === selectedOrderTarget.orderId) ? (
+                <OrderDetailsView
+                  order={orders.find(o => o._id === selectedOrderTarget.orderId)}
+                  itemIndex={selectedOrderTarget.itemIndex}
+                  token={getToken()}
+                  userProfile={userProfile}
+                  onBack={() => setSelectedOrderTarget(null)}
+                  onSelectItemIndex={(idx) =>
+                    setSelectedOrderTarget(prev => (prev ? { ...prev, itemIndex: idx } : null))
+                  }
+                  onOrderUpdated={(updatedOrder) =>
+                    setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o))
+                  }
+                  onTrackOrder={handleTrackItem}
+                  onCancelOrder={handleCancelOrder}
+                  onNeedHelp={handleNeedHelp}
+                />
               ) : (
                 <div className="mo-single-col-body">
-                  {(() => {
-                    const orderItems = [];
-                    orders.forEach(order => {
-                      order.items.forEach(item => {
-                        orderItems.push({
-                          ...order,
-                          orderId: order._id,
-                          item
-                        });
-                      });
-                    });
-
-                    return orderItems.map((flatItem, idx) => {
-                      const { orderId, item, status: orderStatus, placed_at } = flatItem;
-                      const statusCfg = ORDER_STATUS_CONFIG[orderStatus] || ORDER_STATUS_CONFIG.pending;
-                      const StatusIcon = statusCfg.icon;
-                      const colorClass = getStatusColorClass(orderStatus);
-
-                      let timelineText = '';
-                      if (orderStatus === 'cancelled') {
-                        timelineText = `on ${new Date(placed_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} As per your request`;
-                      } else if (orderStatus === 'delivered') {
-                        timelineText = `on ${new Date(flatItem.tracking?.delivered_at || placed_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`;
-                      } else {
-                        const estDate = new Date(placed_at);
-                        estDate.setDate(estDate.getDate() + 3);
-                        const dateStr = estDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-                        timelineText = `Arriving by ${dateStr}`;
+                  {orders.map((order) => (
+                    <OrderListCard
+                      key={order._id}
+                      order={order}
+                      token={getToken()}
+                      onOpenDetails={(orderId, itemIndex) => setSelectedOrderTarget({ orderId, itemIndex })}
+                      onOrderUpdated={(updatedOrder) =>
+                        setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o))
                       }
-
-                      const isCancelled = orderStatus === 'cancelled';
-                      const isDelivered = orderStatus === 'delivered';
-                      const isActive = !isCancelled && !isDelivered;
-
-                      return (
-                        <div className="mo-item-card" key={`${orderId}-${idx}`} style={{ padding: '20px', background: 'white' }}>
-                          {/* Header status */}
-                          <div className="mo-card-status-header">
-                            <div className={`mo-status-icon-box ${colorClass}`}>
-                              <StatusIcon size={18} />
-                            </div>
-                            <div className="mo-status-text-details">
-                              <span className={`mo-status-title-text ${colorClass}`}>
-                                {statusCfg.label}
-                              </span>
-                              <span className="mo-status-sub-text">{timelineText}</span>
-                            </div>
-                          </div>
-
-                          {/* Item info box */}
-                          <Link to="/pharmacy" className="mo-nested-item-box">
-                            <div className="mo-nested-img-wrapper">
-                              <img
-                                src={item.medicine_image || '/img/medicine_bottle.png'}
-                                alt={item.medicine_name}
-                                className="mo-nested-img"
-                                onError={e => { e.target.src = '/img/medicine_bottle.png'; }}
-                              />
-                            </div>
-                            <div className="mo-nested-info">
-                              <span className="mo-nested-brand">{item.medicine_name}</span>
-                              <span className="mo-nested-desc">Prescription Medicine • Qty: {item.quantity}</span>
-                              <span className="mo-nested-price-qty">₹{item.price.toFixed(2)} each</span>
-                            </div>
-                            <ChevronRight size={18} className="mo-nested-chevron" />
-                          </Link>
-
-                          {/* Action buttons (only for non-cancelled) */}
-                          {!isCancelled && (
-                            <div className="mo-actions-button-row">
-                              {isActive && (
-                                <>
-                                  <button
-                                    className="mo-action-btn-flat"
-                                    onClick={() => handleTrackItem(flatItem)}
-                                  >
-                                    <Truck size={15} /> Track Item
-                                  </button>
-                                  <button className="mo-action-btn-flat" onClick={() => handleCancelOrder(orderId)}>
-                                    <XCircle size={15} /> Cancel Item
-                                  </button>
-                                </>
-                              )}
-                              {isDelivered && (
-                                <button className="mo-action-btn-flat" onClick={() => toast.success('Return period expired')}>
-                                  <RotateCcw size={15} /> Return Item
-                                </button>
-                              )}
-                              <button className="mo-action-btn-flat" onClick={() => handleNeedHelp(flatItem, item)}>
-                                <Headphones size={15} /> Need Help?
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    });
-                  })()}
+                      onTrackOrder={handleTrackItem}
+                      onCancelOrder={handleCancelOrder}
+                      onNeedHelp={handleNeedHelp}
+                    />
+                  ))}
                 </div>
               )}
             </div>
@@ -2523,27 +2507,61 @@ Verification Status: Digitally Verified Medical Record
                 </div>
               </div>
 
+              {/* 10% Welcome Coupon (if not already applied at booking) */}
+              {!paymentAppt.coupon_code && couponEligibility?.firstAppointmentEligible && (() => {
+                const rawFee = Number(paymentAppt.consultation_fee || 0);
+                const disc = Math.round(rawFee * 0.10 * 100) / 100;
+                return (
+                  <CheckoutCouponCard
+                    title="First Appointment Welcome Coupon"
+                    couponCode={couponEligibility.couponCode || 'WELCOME10'}
+                    discountAmount={disc}
+                    applied={applyApptCoupon}
+                    onToggle={() => setApplyApptCoupon(prev => !prev)}
+                  />
+                );
+              })()}
+
               {/* Price Breakdown */}
-              <div style={{
-                background: '#f1f5f9', borderRadius: '12px', padding: '14px 16px',
-                display: 'flex', flexDirection: 'column', gap: '8px'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
-                  <span>Consultation Fee</span>
-                  <span>₹{paymentAppt.consultation_fee}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
-                  <span>Convenience & Taxes</span>
-                  <span style={{ color: '#16a34a', fontWeight: 700 }}>FREE</span>
-                </div>
-                <div style={{
-                  display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800,
-                  color: '#0f172a', borderTop: '1px solid #cbd5e1', paddingTop: '8px', marginTop: '4px'
-                }}>
-                  <span>Total Amount</span>
-                  <span style={{ color: '#0d9488' }}>₹{paymentAppt.consultation_fee}</span>
-                </div>
-              </div>
+              {(() => {
+                const hasBookedCoupon = paymentAppt.coupon_code === 'WELCOME10' && Number(paymentAppt.discount_amount || 0) > 0;
+                const canApplyModalCoupon = !paymentAppt.coupon_code && Boolean(couponEligibility?.firstAppointmentEligible) && applyApptCoupon;
+                const baseFee = hasBookedCoupon && paymentAppt.original_fee > 0
+                  ? Number(paymentAppt.original_fee)
+                  : Number(paymentAppt.consultation_fee || 0);
+                const discAmt = hasBookedCoupon
+                  ? Number(paymentAppt.discount_amount)
+                  : (canApplyModalCoupon ? Math.round(baseFee * 0.10 * 100) / 100 : 0);
+                const finalTotal = Math.max(0, Number((baseFee - discAmt).toFixed(2)));
+                return (
+                  <div style={{
+                    background: '#f1f5f9', borderRadius: '12px', padding: '14px 16px',
+                    display: 'flex', flexDirection: 'column', gap: '8px'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
+                      <span>Consultation Fee</span>
+                      <span>₹{baseFee}</span>
+                    </div>
+                    {discAmt > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#0d9488', fontWeight: 700 }}>
+                        <span>10% Welcome Coupon (WELCOME10)</span>
+                        <span>-₹{discAmt.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
+                      <span>Convenience & Taxes</span>
+                      <span style={{ color: '#16a34a', fontWeight: 700 }}>FREE</span>
+                    </div>
+                    <div style={{
+                      display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800,
+                      color: '#0f172a', borderTop: '1px solid #cbd5e1', paddingTop: '8px', marginTop: '4px'
+                    }}>
+                      <span>Total Amount</span>
+                      <span style={{ color: '#0d9488' }}>₹{finalTotal}</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Modal Actions */}
@@ -2553,7 +2571,7 @@ Verification Status: Digitally Verified Medical Record
             }}>
               <button
                 disabled={processingPayment}
-                onClick={() => { setShowPaymentModal(false); setPaymentAppt(null); }}
+                onClick={() => { setShowPaymentModal(false); setPaymentAppt(null); setApplyApptCoupon(false); }}
                 style={{
                   padding: '10px 20px', borderRadius: '10px', border: '1px solid #cbd5e1',
                   background: '#ffffff', color: '#475569', fontWeight: 700, fontSize: '14px',
@@ -2577,11 +2595,22 @@ Verification Status: Digitally Verified Medical Record
                   <>
                     <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> Processing...
                   </>
-                ) : (
-                  <>
-                    <Check size={16} /> Pay ₹{paymentAppt.consultation_fee} Now
-                  </>
-                )}
+                ) : (() => {
+                  const hasBookedCoupon = paymentAppt.coupon_code === 'WELCOME10' && Number(paymentAppt.discount_amount || 0) > 0;
+                  const canApplyModalCoupon = !paymentAppt.coupon_code && Boolean(couponEligibility?.firstAppointmentEligible) && applyApptCoupon;
+                  const baseFee = hasBookedCoupon && paymentAppt.original_fee > 0
+                    ? Number(paymentAppt.original_fee)
+                    : Number(paymentAppt.consultation_fee || 0);
+                  const discAmt = hasBookedCoupon
+                    ? Number(paymentAppt.discount_amount)
+                    : (canApplyModalCoupon ? Math.round(baseFee * 0.10 * 100) / 100 : 0);
+                  const finalTotal = Math.max(0, Number((baseFee - discAmt).toFixed(2)));
+                  return (
+                    <>
+                      <Check size={16} /> Pay ₹{finalTotal} Now
+                    </>
+                  );
+                })()}
               </button>
             </div>
           </div>

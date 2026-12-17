@@ -203,6 +203,7 @@ const Home = () => {
           <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
           <Link to="/delivery-auth" className="nav-link">Delivery</Link>
           <a href="#contact" className="nav-link">Contact</a>
+          <Link to="/contact" className="nav-link">Contact</Link>
         </div>
         <div className="nav-actions">
           {localStorage.getItem('userToken') ? (

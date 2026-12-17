@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, ShoppingBasket, Info, MapPin, Navigation, Load
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
 import MapPickerModal from '../components/MapPickerModal';
+import { CheckoutCouponCard } from '../components/WelcomeCouponCard';
 import API_BASE_URL from '../config/api';
 import './Cart.css';
 
@@ -28,9 +29,23 @@ const Cart = () => {
   const [checkoutStep, setCheckoutStep] = useState('address'); // 'address' | 'payment'
   const [orderConfirmedInfo, setOrderConfirmedInfo] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
+  const [couponEligibility, setCouponEligibility] = useState(null);
+  const [applyWelcomeCoupon, setApplyWelcomeCoupon] = useState(false);
 
   const navigate = useNavigate();
   const token = localStorage.getItem('userToken');
+
+  const fetchCouponEligibility = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/payment/coupon-eligibility`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCouponEligibility(data);
+      }
+    } catch { /* silent */ }
+  };
 
   const fetchCart = async () => {
     try {
@@ -95,6 +110,7 @@ const Cart = () => {
     fetchCart();
     fetchUserProfileAddress();
     fetchAddresses();
+    fetchCouponEligibility();
   }, [navigate, token]);
 
   const fetchAddresses = async () => {
@@ -465,17 +481,32 @@ const Cart = () => {
     }
     setCheckoutLoading(true);
 
+    const useCoupon = Boolean(applyWelcomeCoupon && couponEligibility?.firstOrderEligible);
+
     if (paymentMode === 'COD') {
       try {
         const res = await fetch(`${API_BASE_URL}/api/payment/place-cod-order`, {
+        const API_BASE = import.meta.env.VITE_URL || 'http://localhost:5000';
+        const deliveryPayload = {
+          ...address,
+          phone: address.phone || userInfo?.phone || '',
+          recipient_name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || ''
+        };
+        const res = await fetch(`${API_BASE}/api/payment/place-cod-order`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify({ delivery_address: address })
+          body: JSON.stringify({
+            delivery_address: deliveryPayload,
+            apply_coupon: useCoupon,
+            coupon_code: useCoupon ? 'WELCOME10' : ''
+          })
         });
         const data = await res.json();
         if (res.ok && data.success) {
           playOrderConfirmationSound();
           setCartItems([]);
+          setApplyWelcomeCoupon(false);
+          fetchCouponEligibility();
           setOrderConfirmedInfo({
             name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || 'Valued Customer',
             phone: userInfo?.phone || '',
@@ -497,7 +528,11 @@ const Cart = () => {
       const orderRes = await fetch(`${API_BASE_URL}/api/payment/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ amount: grandTotal })
+        body: JSON.stringify({
+          amount: grandTotal,
+          apply_coupon: useCoupon,
+          coupon_code: useCoupon ? 'WELCOME10' : ''
+        })
       });
       const orderData = await orderRes.json();
       console.log('Order Data:', orderData);
@@ -529,7 +564,13 @@ const Cart = () => {
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
-              delivery_address: address
+              apply_coupon: useCoupon,
+              coupon_code: useCoupon ? 'WELCOME10' : '',
+              delivery_address: {
+                ...address,
+                phone: address.phone || userInfo?.phone || '',
+                recipient_name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || ''
+              }
             })
           });
           const verData = await verRes.json();
@@ -537,6 +578,8 @@ const Cart = () => {
             playOrderConfirmationSound();
             toast.success('🎉 Payment successful! Your order has been placed.');
             setCartItems([]);
+            setApplyWelcomeCoupon(false);
+            fetchCouponEligibility();
             setOrderConfirmedInfo({
               name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || 'Valued Customer',
               phone: userInfo?.phone || '',
@@ -570,7 +613,10 @@ const Cart = () => {
   const totalQty   = cartItems.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
   const hasItems   = cartItems.length > 0;
   const handlingFee = hasItems ? 9 : 0;
-  const grandTotal = itemsTotal + handlingFee;
+  const welcomeDiscount = (applyWelcomeCoupon && couponEligibility?.firstOrderEligible)
+    ? Math.round(itemsTotal * 0.10 * 100) / 100
+    : 0;
+  const grandTotal = Math.max(0, Number((itemsTotal + handlingFee - welcomeDiscount).toFixed(2)));
 
   if (orderConfirmedInfo) {
     return (
@@ -867,6 +913,17 @@ const Cart = () => {
 
             {/* ── Right Column: Summary, Pay & Policy ── */}
             <div className="cart-right-col">
+              {/* ── 10% First-Order Welcome Coupon Card ── */}
+              {couponEligibility?.firstOrderEligible && (
+                <CheckoutCouponCard
+                  title="First Order Welcome Coupon"
+                  couponCode={couponEligibility.couponCode || 'WELCOME10'}
+                  discountAmount={Math.round(itemsTotal * 0.10 * 100) / 100}
+                  applied={applyWelcomeCoupon}
+                  onToggle={() => setApplyWelcomeCoupon(prev => !prev)}
+                />
+              )}
+
               {/* ── Bill Details ── */}
               <div className="bill-details-card">
                 <h3>Bill Details</h3>
@@ -885,6 +942,13 @@ const Cart = () => {
                   <span className="label">Handling Fee</span>
                   <span className="amount">₹{handlingFee.toFixed(2)}</span>
                 </div>
+
+                {welcomeDiscount > 0 && (
+                  <div className="bill-row" style={{ color: '#0d9488', fontWeight: 700 }}>
+                    <span className="label" style={{ color: '#0d9488' }}>10% Coupon ({couponEligibility?.couponCode || 'WELCOME10'})</span>
+                    <span className="amount" style={{ color: '#0d9488' }}>-₹{welcomeDiscount.toFixed(2)}</span>
+                  </div>
+                )}
 
                 <hr className="bill-divider" />
 

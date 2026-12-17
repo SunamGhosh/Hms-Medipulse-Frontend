@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package, CheckCircle2, Clock, Truck, XCircle, ShoppingBag, ChevronRight, Headphones, RotateCcw, User, CreditCard, MapPin, X, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
+import OrderListCard from '../components/OrderListCard';
+import OrderDetailsView from '../components/OrderDetailsView';
+import API_BASE_URL from '../config/api';
 import './MyOrders.css';
 
 const STATUS_CONFIG = {
@@ -25,7 +28,9 @@ const getStatusColorClass = (statusStr) => {
 
 const MyOrders = () => {
   const [orders, setOrders] = useState([]);
+  const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selectedOrderTarget, setSelectedOrderTarget] = useState(null);
   const [trackingModalItem, setTrackingModalItem] = useState(null);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const navigate = useNavigate();
@@ -39,6 +44,11 @@ const MyOrders = () => {
   useEffect(() => {
     if (!token) { navigate('/login'); return; }
     fetchOrders();
+    fetchUserProfile();
+    const pollInterval = setInterval(() => {
+      fetchOrders(true);
+    }, 5000);
+    return () => clearInterval(pollInterval);
   }, [navigate, token]);
 
   useEffect(() => {
@@ -50,9 +60,19 @@ const MyOrders = () => {
     return () => window.removeEventListener('order-status-updated', handleOrderStatusUpdated);
   }, []);
 
-  const fetchOrders = async () => {
+  const fetchUserProfile = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/payment/my-orders', {
+      const res = await fetch(`${API_BASE_URL}/user/profile`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.user) setUserProfile(data.user);
+    } catch { /* silent fallback */ }
+  };
+
+  const fetchOrders = async (silent = false) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/payment/my-orders`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
@@ -60,14 +80,14 @@ const MyOrders = () => {
     } catch (err) {
       console.error('Error fetching orders:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   const handleCancelOrder = async (orderId) => {
     if (!window.confirm('Are you sure you want to cancel this order?')) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/payment/update-order-status/${orderId}`, {
+      const res = await fetch(`${API_BASE_URL}/api/payment/update-order-status/${orderId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -94,29 +114,28 @@ const MyOrders = () => {
     }));
   };
 
+  const handleOrderUpdated = (updatedOrder) => {
+    setOrders(prev => prev.map(o => o._id === updatedOrder._id ? updatedOrder : o));
+  };
+
   if (loading) return <div className="mo-loading">Loading your orders...</div>;
 
-  // Flatten orders into item-wise rows for e-commerce Myntra layout
-  const orderItems = [];
-  orders.forEach(order => {
-    order.items.forEach(item => {
-      orderItems.push({
-        ...order,
-        orderId: order._id,
-        item
-      });
-    });
-  });
+  const selectedOrder = selectedOrderTarget
+    ? orders.find(o => o._id === selectedOrderTarget.orderId)
+    : null;
 
   return (
     <div className="mo-page">
       {/* Navbar */}
       <nav className="mo-navbar">
-        <button className="mo-nav-back" onClick={() => navigate('/pharmacy')}>
-          <ArrowLeft size={18} /> My Orders
+        <button
+          className="mo-nav-back"
+          onClick={() => (selectedOrder ? setSelectedOrderTarget(null) : navigate('/pharmacy'))}
+        >
+          <ArrowLeft size={18} /> {selectedOrder ? 'Order Details' : 'My Orders'}
         </button>
         <span className="mo-nav-count">
-          {orderItems.length > 0 ? `${orderItems.length} item${orderItems.length > 1 ? 's' : ''}` : ''}
+          {!selectedOrder && orders.length > 0 ? `${orders.length} order${orders.length > 1 ? 's' : ''}` : ''}
         </span>
         <ProfileDropdown />
       </nav>
@@ -157,99 +176,42 @@ const MyOrders = () => {
 
         {/* Right Content */}
         <div className="mo-right-content">
-          {orderItems.length === 0 ? (
+          {orders.length === 0 ? (
             <div className="mo-empty">
               <ShoppingBag size={60} color="#cbd5e1" />
               <h2>No orders yet</h2>
               <p>You haven't placed any orders. Browse our pharmacy and get your medicines delivered!</p>
               <Link to="/pharmacy" className="mo-shop-btn">Shop Now</Link>
             </div>
+          ) : selectedOrder ? (
+            <OrderDetailsView
+              order={selectedOrder}
+              itemIndex={selectedOrderTarget.itemIndex}
+              token={token}
+              userProfile={userProfile}
+              onBack={() => setSelectedOrderTarget(null)}
+              onSelectItemIndex={(idx) =>
+                setSelectedOrderTarget(prev => (prev ? { ...prev, itemIndex: idx } : null))
+              }
+              onOrderUpdated={handleOrderUpdated}
+              onTrackOrder={handleTrackItem}
+              onCancelOrder={handleCancelOrder}
+              onNeedHelp={handleNeedHelp}
+            />
           ) : (
             <div className="mo-single-col-body">
-              {orderItems.map((flatItem, idx) => {
-                const { orderId, item, status: orderStatus, placed_at } = flatItem;
-                const statusCfg = STATUS_CONFIG[orderStatus] || STATUS_CONFIG.pending;
-                const StatusIcon = statusCfg.icon;
-                const colorClass = getStatusColorClass(orderStatus);
-
-                let timelineText = '';
-                if (orderStatus === 'cancelled') {
-                  timelineText = `on ${new Date(placed_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} As per your request`;
-                } else if (orderStatus === 'delivered') {
-                  timelineText = `on ${new Date(flatItem.tracking?.delivered_at || placed_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`;
-                } else {
-                  const estDate = new Date(placed_at);
-                  estDate.setDate(estDate.getDate() + 3);
-                  const dateStr = estDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-                  timelineText = `Arriving by ${dateStr}`;
-                }
-
-                const isCancelled = orderStatus === 'cancelled';
-                const isDelivered = orderStatus === 'delivered';
-                const isActive = !isCancelled && !isDelivered;
-
-                return (
-                  <div className="mo-item-card" key={`${orderId}-${idx}`}>
-                    {/* Header status */}
-                    <div className="mo-card-status-header">
-                      <div className={`mo-status-icon-box ${colorClass}`}>
-                        <StatusIcon size={18} />
-                      </div>
-                      <div className="mo-status-text-details">
-                        <span className={`mo-status-title-text ${colorClass}`}>
-                          {statusCfg.label}
-                        </span>
-                        <span className="mo-status-sub-text">{timelineText}</span>
-                      </div>
-                    </div>
-
-                    {/* Item info box */}
-                    <Link to="/pharmacy" className="mo-nested-item-box">
-                      <div className="mo-nested-img-wrapper">
-                        <img
-                          src={item.medicine_image || '/img/medicine_bottle.png'}
-                          alt={item.medicine_name}
-                          className="mo-nested-img"
-                          onError={e => { e.target.src = '/img/medicine_bottle.png'; }}
-                        />
-                      </div>
-                      <div className="mo-nested-info">
-                        <span className="mo-nested-brand">{item.medicine_name}</span>
-                        <span className="mo-nested-desc">Prescription Medicine • Qty: {item.quantity}</span>
-                        <span className="mo-nested-price-qty">₹{item.price.toFixed(2)} each</span>
-                      </div>
-                      <ChevronRight size={18} className="mo-nested-chevron" />
-                    </Link>
-
-                    {/* Action buttons (only for non-cancelled) */}
-                    {!isCancelled && (
-                      <div className="mo-actions-button-row">
-                        {isActive && (
-                          <>
-                            <button
-                              className="mo-action-btn-flat"
-                              onClick={() => handleTrackItem(flatItem)}
-                            >
-                              <Truck size={15} /> Track Item
-                            </button>
-                            <button className="mo-action-btn-flat" onClick={() => handleCancelOrder(orderId)}>
-                              <XCircle size={15} /> Cancel Item
-                            </button>
-                          </>
-                        )}
-                        {isDelivered && (
-                          <button className="mo-action-btn-flat" onClick={() => toast.success('Return period expired')}>
-                            <RotateCcw size={15} /> Return Item
-                          </button>
-                        )}
-                        <button className="mo-action-btn-flat" onClick={() => handleNeedHelp(flatItem, item)}>
-                          <Headphones size={15} /> Need Help?
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {orders.map((order) => (
+                <OrderListCard
+                  key={order._id}
+                  order={order}
+                  token={token}
+                  onOpenDetails={(orderId, itemIndex) => setSelectedOrderTarget({ orderId, itemIndex })}
+                  onOrderUpdated={handleOrderUpdated}
+                  onTrackOrder={handleTrackItem}
+                  onCancelOrder={handleCancelOrder}
+                  onNeedHelp={handleNeedHelp}
+                />
+              ))}
             </div>
           )}
         </div>

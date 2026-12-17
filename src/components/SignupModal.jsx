@@ -5,6 +5,7 @@ import {
   Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle2,
   ShieldCheck, Zap, Key, X
 } from 'lucide-react';
+import API_BASE_URL from '../config/api';
 import '../pages/Signup.css';
 
 const SignupModal = ({ isOpen, onClose }) => {
@@ -55,7 +56,7 @@ const SignupModal = ({ isOpen, onClose }) => {
     setSuccessMsg('');
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_URL}/user/send-otp`, {
+      const response = await fetch(`${API_BASE_URL}/user/send-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email }),
@@ -86,7 +87,7 @@ const SignupModal = ({ isOpen, onClose }) => {
     setSuccessMsg('');
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_URL}/user/verify-otp`, {
+      const response = await fetch(`${API_BASE_URL}/user/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email, otp }),
@@ -127,7 +128,7 @@ const SignupModal = ({ isOpen, onClose }) => {
 
     try {
       const { confirmPassword: _, ...payload } = formData;
-      const response = await fetch(`${import.meta.env.VITE_URL}/user/register`, {
+      const response = await fetch(`${API_BASE_URL}/user/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
