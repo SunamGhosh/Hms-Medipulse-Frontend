@@ -62,10 +62,14 @@
   top: 0;
   bottom: 0;
   height: 100vh;
-  z-index: 100;
+  z-index: 1100;
   overflow: hidden;
   box-shadow: 2px 0 12px rgba(0, 0, 0, 0.03);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dd-sidebar-backdrop {
+  display: none;
 }
 
 .dd-sidebar.collapsed {
@@ -239,6 +243,8 @@
 ══════════════════════════════════ */
 .dd-main {
   flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
   margin-left: 260px;
   padding: 32px 40px 60px;
   min-height: 100vh;
@@ -253,9 +259,16 @@
   overflow-x: hidden;
 }
 
+.dd-main *,
+.dd-main *::before,
+.dd-main *::after {
+  box-sizing: border-box;
+}
+
 .dd-main > * {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
 }
 
 .dd-main.collapsed {
@@ -1027,22 +1040,42 @@
    RESPONSIVE
 ══════════════════════════════════ */
 @media (max-width: 1024px) {
-  .dd-sidebar {
+  .dd-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 1050;
+  }
+  .dd-sidebar.collapsed {
     width: 76px;
   }
-  .dd-main {
-    margin-left: 76px;
+  .dd-sidebar:not(.collapsed) {
+    width: 260px;
+    max-width: 82vw;
+    z-index: 1200;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.18);
   }
-  .dd-stats-grid { grid-template-columns: repeat(2, 1fr); }
-  .dd-bottom-layout { grid-template-columns: 1fr; }
+  .dd-main,
+  .dd-main.collapsed {
+    margin-left: 76px;
+    width: calc(100% - 76px);
+    max-width: calc(100vw - 76px);
+    padding: 20px 24px 60px;
+    gap: 20px;
+  }
+  .dd-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .dd-bottom-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 900px) {
   .dd-hero {
     flex-direction: column;
     align-items: flex-start;
-    gap: 24px;
-    padding: 28px 30px;
+    gap: 16px;
+    padding: 20px 22px;
   }
   .dd-hero::before {
     top: -50px;
@@ -1057,13 +1090,21 @@
     height: 150px;
   }
   .dd-hero-title {
-    font-size: 32px;
+    font-size: 24px;
   }
 }
 
 @media (max-width: 768px) {
-  .dd-main { padding: 24px 16px; margin-left: 76px; }
-  .dd-stats-grid { grid-template-columns: 1fr; }
+  .dd-main,
+  .dd-main.collapsed {
+    padding: 14px 12px 84px;
+    margin-left: 76px;
+    width: calc(100% - 76px);
+    max-width: calc(100vw - 76px);
+    gap: 14px;
+  }
+  .dd-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dd-stat-card { min-width: 0; padding: 12px; gap: 8px; }
   .dd-actions-grid { grid-template-columns: 1fr; }
   .dd-status-boxes-grid { grid-template-columns: 1fr 1fr; }
   .dd-filter-bar { flex-direction: column; align-items: stretch; }
@@ -1072,6 +1113,84 @@
   .dd-appt-card { flex-direction: column; align-items: stretch; }
   .dd-ac-main-row { flex-direction: column; align-items: flex-start; gap: 14px; }
   .dd-ac-actions { width: 100%; justify-content: flex-start; }
+}
+
+@media (max-width: 480px) {
+  .dd-sidebar.collapsed {
+    width: 64px;
+  }
+  .dd-sidebar.collapsed .dd-sidebar-brand {
+    padding: 14px 4px;
+    gap: 8px;
+  }
+  .dd-sidebar.collapsed .dd-sidebar-logo {
+    width: 30px;
+    height: 30px;
+  }
+  .dd-sidebar.collapsed .dd-sidebar-toggle-btn {
+    width: 24px;
+    height: 24px;
+  }
+  .dd-sidebar.collapsed .dd-nav {
+    padding: 0 4px;
+  }
+  .dd-main,
+  .dd-main.collapsed {
+    padding: 10px 8px 84px;
+    margin-left: 64px;
+    width: calc(100% - 64px);
+    max-width: calc(100vw - 64px);
+    gap: 10px;
+  }
+  .dd-hero {
+    padding: 14px 14px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+  .dd-hero-title {
+    font-size: 18px;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .dd-hero-sub {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .dd-hero-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .dd-date {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .dd-avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .dd-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dd-stat-card {
+    padding: 10px;
+    border-radius: 12px;
+  }
+  .dd-stat-icon-wrapper {
+    width: 30px;
+    height: 30px;
+  }
+  .dd-stat-badge {
+    font-size: 9.5px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .dd-stat-value {
+    font-size: 20px;
+  }
+  .dd-stat-label {
+    font-size: 9.5px;
+  }
 }
 
 /* ============================================================
