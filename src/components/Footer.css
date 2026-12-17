@@ -8,6 +8,7 @@
   color: #cbd5e1;
   font-family: var(--font-main, 'Outfit', sans-serif);
   overflow: hidden;
+  overflow-anchor: none;
 }
 
 .mp-footer-accent-bar {
