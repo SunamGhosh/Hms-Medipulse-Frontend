@@ -3,6 +3,7 @@ import {
   X, User, CheckCircle2, ArrowRight, ArrowLeft, AlertCircle,
   Calendar, Clock, Stethoscope, Plus, Video, MapPin, FileText, Loader2
 } from 'lucide-react';
+import { CheckoutCouponCard } from './WelcomeCouponCard';
 import './BookAppointmentModal.css';
 
 const API = import.meta.env.VITE_URL || 'http://localhost:5000';
@@ -43,6 +44,8 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
   const [bookedSlots, setBookedSlots] = useState([]);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [couponEligibility, setCouponEligibility] = useState(null);
+  const [applyWelcomeCoupon, setApplyWelcomeCoupon] = useState(false);
 
   /* ── Real-time clock: tick every minute so past slots auto-grey ── */
   const [now, setNow] = useState(() => new Date());
@@ -134,6 +137,18 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
     finally { setDoctorsLoading(false); }
   };
 
+  const loadCouponEligibility = async () => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(`${API}/api/payment/coupon-eligibility`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) setCouponEligibility(data);
+    } catch { /* silent */ }
+  };
+
   useEffect(() => {
     if (isOpen) {
       setStep(1);
@@ -142,10 +157,12 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
       setSelectedPatient(null);
       setSelectedDoctor(null);
       setShowAddPatient(false);
+      setApplyWelcomeCoupon(false);
       setNewPatient({ first_name: '', last_name: '', phone: '', dob: '', gender: '', blood_group: '', relationship_to_user: '', emergency_contact_name: '', emergency_contact_number: '' });
       setAppt({ appointment_date: '', appointment_time: '', consult_mode: 'online', disease: '', symptoms: '' });
       loadPatients();
       loadDoctors();
+      loadCouponEligibility();
     }
   }, [isOpen]);
 
@@ -209,7 +226,9 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
           appointment_time: appt.appointment_time,
           consult_mode: appt.consult_mode,
           disease: appt.disease,
-          symptoms: appt.symptoms ? [appt.symptoms] : []
+          symptoms: appt.symptoms ? [appt.symptoms] : [],
+          apply_coupon: Boolean(applyWelcomeCoupon && couponEligibility?.firstAppointmentEligible),
+          coupon_code: applyWelcomeCoupon && couponEligibility?.firstAppointmentEligible ? 'WELCOME10' : ''
         })
       });
       const data = await res.json();
@@ -418,7 +437,30 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
                     </div>
                   </div>
 
-                  <div className="bam-footer">
+                  {/* 10% First-Appointment Welcome Coupon Card */}
+              {selectedDoctor && couponEligibility?.firstAppointmentEligible && (() => {
+                const rawFee = Number(selectedDoctor.consult_fee || 0);
+                const disc = Math.round(rawFee * 0.10 * 100) / 100;
+                const finalFee = Math.max(0, Number((rawFee - disc).toFixed(2)));
+                return (
+                  <div style={{ marginTop: '0.75rem' }}>
+                    <CheckoutCouponCard
+                      title="First Appointment Welcome Coupon"
+                      couponCode={couponEligibility.couponCode || 'WELCOME10'}
+                      discountAmount={disc}
+                      applied={applyWelcomeCoupon}
+                      onToggle={() => setApplyWelcomeCoupon(prev => !prev)}
+                      subtitle={
+                        applyWelcomeCoupon
+                          ? `Fee reduced from ₹${rawFee} to ₹${finalFee} (Saved ₹${disc.toFixed(2)})`
+                          : `Get 10% OFF (Save ₹${disc.toFixed(2)}) on ₹${rawFee} consultation fee`
+                      }
+                    />
+                  </div>
+                );
+              })()}
+
+              <div className="bam-footer">
                     <button type="button" className="bam-btn-back" onClick={() => { setShowAddPatient(false); setErrorMsg(''); }}>
                       <ArrowLeft size={15} /> Cancel
                     </button>
@@ -620,6 +662,29 @@ const BookAppointmentModal = ({ isOpen, onClose, preselectedDoctorId = null }) =
                     onChange={e => setAppt(a => ({ ...a, symptoms: e.target.value }))} />
                 </div>
               </div>
+
+              {/* 10% First-Appointment Welcome Coupon Card */}
+              {selectedDoctor && couponEligibility?.firstAppointmentEligible && (() => {
+                const rawFee = Number(selectedDoctor.consult_fee || 0);
+                const disc = Math.round(rawFee * 0.10 * 100) / 100;
+                const finalFee = Math.max(0, Number((rawFee - disc).toFixed(2)));
+                return (
+                  <div style={{ marginTop: '0.75rem' }}>
+                    <CheckoutCouponCard
+                      title="First Appointment Welcome Coupon"
+                      couponCode={couponEligibility.couponCode || 'WELCOME10'}
+                      discountAmount={disc}
+                      applied={applyWelcomeCoupon}
+                      onToggle={() => setApplyWelcomeCoupon(prev => !prev)}
+                      subtitle={
+                        applyWelcomeCoupon
+                          ? `Fee reduced from ₹${rawFee} to ₹${finalFee} (Saved ₹${disc.toFixed(2)})`
+                          : `Get 10% OFF (Save ₹${disc.toFixed(2)}) on ₹${rawFee} consultation fee`
+                      }
+                    />
+                  </div>
+                );
+              })()}
 
               <div className="bam-footer">
                 <button type="button" className="bam-btn-back" onClick={() => { setErrorMsg(''); setStep(step - 1); }}>

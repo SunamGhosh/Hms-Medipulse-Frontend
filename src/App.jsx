@@ -30,6 +30,7 @@ import AdminSettings from './pages/AdminSettings';
 import DeliveryAuth from './pages/DeliveryAuth';
 import DeliveryDashboard from './pages/DeliveryDashboard';
 import OrdersList from './pages/OrdersList';
+import ContactUs from './pages/ContactUs';
 
 import Chatbot from './components/Chatbot';
 import { Toaster } from 'react-hot-toast';
@@ -60,6 +61,7 @@ function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/my-orders" element={<MyOrders />} />
+        <Route path="/contact" element={<ContactUs />} />
         <Route path="/login" element={<UserLogin />} />
         <Route path="/admin/login" element={<Login />} />
         <Route path="/user/dashboard" element={<UserDashboard />} />

@@ -64,7 +64,7 @@ const About = () => {
           <Link to="/about" className="nav-link active">About</Link>
           <Link to="/doctors" className="nav-link">Doctor</Link>
           <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
-          <a href="#contact" className="nav-link">Contact</a>
+          <Link to="/contact" className="nav-link">Contact</Link>
         </div>
         <div className="nav-actions">
           {localStorage.getItem('userToken') ? (
