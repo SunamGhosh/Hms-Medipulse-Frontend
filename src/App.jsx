@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login'; // Admin Login
 import UserLogin from './pages/UserLogin'; // Patient Login
@@ -37,6 +37,29 @@ function App() {
   const location = useLocation();
   const hideChatbotPaths = ['/admin', '/doctor', '/pharmacist', '/video-call'];
   const shouldShowChatbot = !hideChatbotPaths.some(path => location.pathname.startsWith(path));
+
+  useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!location.hash) {
+      const scrollToTop = () => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      };
+      scrollToTop();
+      const rafId = requestAnimationFrame(scrollToTop);
+      const timerId = setTimeout(scrollToTop, 60);
+      return () => {
+        cancelAnimationFrame(rafId);
+        clearTimeout(timerId);
+      };
+    }
+  }, [location.pathname, location.hash]);
 
   return (
     <>

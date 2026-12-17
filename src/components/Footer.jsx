@@ -32,8 +32,20 @@ const LinkedInIcon = () => (
 const Footer = () => {
   const year = new Date().getFullYear();
 
+  const scrollPageTop = (e) => {
+    if (e.target.closest('a[href^="/"]')) {
+      const toTop = () => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      };
+      toTop();
+      requestAnimationFrame(toTop);
+    }
+  };
+
   return (
-    <footer className="mp-footer" id="contact">
+    <footer className="mp-footer" id="contact" onClick={scrollPageTop}>
       <div className="mp-footer-accent-bar" />
 
       <div className="mp-footer-container">
