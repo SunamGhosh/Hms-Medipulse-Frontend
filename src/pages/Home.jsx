@@ -6,6 +6,7 @@ import RoleSelectionModal from '../components/RoleSelectionModal';
 import SignupModal from '../components/SignupModal';
 import BookAppointmentModal from '../components/BookAppointmentModal';
 import ProfileDropdown from '../components/ProfileDropdown';
+import Footer from '../components/Footer';
 import './Home.css';
 
 const API = import.meta.env.VITE_URL || 'http://localhost:4000/api';
@@ -200,6 +201,7 @@ const Home = () => {
           <Link to="/about" className="nav-link">About</Link>
           <Link to="/doctors" className="nav-link">Doctor</Link>
           <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
+          <Link to="/delivery-auth" className="nav-link">Delivery</Link>
           <a href="#contact" className="nav-link">Contact</a>
         </div>
         <div className="nav-actions">
@@ -420,17 +422,7 @@ const Home = () => {
       </div>
 
       {/* Footer */}
-      <footer className="home-footer">
-        <div className="footer-content">
-          <div className="footer-logo">
-            <HeartPulse size={24} color="var(--primary-light)" />
-            <span>Medipulse & MediGrove</span>
-          </div>
-          <p className="footer-text">
-            © {new Date().getFullYear()} Healthcare Systems. All rights reserved.
-          </p>
-        </div>
-      </footer>
+      <Footer />
 
       <RoleSelectionModal
         isOpen={isRoleModalOpen}

@@ -79,8 +79,7 @@ const Cart = () => {
 
     // 2. Fetch profile from backend user profile endpoint
     try {
-      const API_URL = import.meta.env.VITE_URL || 'http://localhost:5000';
-      const res = await fetch(`${API_URL}/user/profile`, {
+      const res = await fetch(`${API_BASE_URL}/user/profile`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
@@ -468,8 +467,7 @@ const Cart = () => {
 
     if (paymentMode === 'COD') {
       try {
-        const API_BASE = import.meta.env.VITE_URL || 'http://localhost:5000';
-        const res = await fetch(`${API_BASE}/api/payment/place-cod-order`, {
+        const res = await fetch(`${API_BASE_URL}/api/payment/place-cod-order`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
           body: JSON.stringify({ delivery_address: address })

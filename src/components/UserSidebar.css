@@ -211,21 +211,53 @@
   color: #dc2626;
 }
 
+.ud-sidebar-backdrop {
+  display: none;
+}
+
 @media (max-width: 1024px) {
-  .ud-sidebar {
+  .ud-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 1050;
+  }
+
+  .ud-sidebar.collapsed {
     width: 76px;
+  }
+
+  .ud-sidebar:not(.collapsed) {
+    width: 260px;
+    max-width: 82vw;
+    z-index: 1200;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.18);
   }
 }
 
 @media (max-width: 480px) {
-  .ud-sidebar {
+  .ud-sidebar.collapsed {
     width: 64px;
   }
-  .ud-sidebar-brand {
-    padding: 14px 6px;
+  .ud-sidebar.collapsed .ud-sidebar-brand {
+    padding: 14px 4px;
     justify-content: center;
+    gap: 4px;
   }
-  .ud-nav {
+  .ud-sidebar.collapsed .ud-sidebar-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .ud-sidebar.collapsed .ud-sidebar-toggle-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+  }
+  .ud-sidebar.collapsed .ud-nav {
     padding: 0 4px;
   }
 }

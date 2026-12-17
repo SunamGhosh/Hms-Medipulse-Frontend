@@ -65,6 +65,21 @@ const VIEWS = {
 const DoctorDashboard = () => {
   const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.innerWidth <= 1024);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth <= 1024) setSidebarCollapsed(true);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleSidebarNav = (nextView) => {
+    setView(nextView);
+    if (window.innerWidth <= 1024) {
+      setSidebarCollapsed(true);
+    }
+  };
   const [doctorName, setDoctorName] = useState('');
   const [greeting, setGreeting] = useState('');
   const [view, setView] = useState(VIEWS.DASHBOARD);
@@ -1495,7 +1510,15 @@ Verification Status: Digitally Verified Medical Record
       )}
       <div className="dd-blob dd-blob-1" />
       <div className="dd-blob dd-blob-2" />
-      
+
+      {!sidebarCollapsed && (
+        <div
+          className="dd-sidebar-backdrop"
+          onClick={() => setSidebarCollapsed(true)}
+          aria-hidden="true"
+        />
+      )}
+
       <aside className={`dd-sidebar${sidebarCollapsed ? ' collapsed' : ''}`}>
         <div className="dd-sidebar-brand">
           <div className="dd-brand-info">
@@ -1515,12 +1538,12 @@ Verification Status: Digitally Verified Medical Record
 
         <nav className="dd-nav">
           <button className={`dd-nav-item${view === VIEWS.DASHBOARD ? ' active' : ''}`}
-            onClick={() => setView(VIEWS.DASHBOARD)} title={sidebarCollapsed ? "Dashboard" : ""}>
+            onClick={() => handleSidebarNav(VIEWS.DASHBOARD)} title={sidebarCollapsed ? "Dashboard" : ""}>
             <Activity size={18} /> {!sidebarCollapsed && <span>Dashboard</span>}
           </button>
 
           <button className={`dd-nav-item${view === VIEWS.APPOINTMENTS ? ' active' : ''}`}
-            onClick={() => setView(VIEWS.APPOINTMENTS)} title={sidebarCollapsed ? "Appointments" : ""}>
+            onClick={() => handleSidebarNav(VIEWS.APPOINTMENTS)} title={sidebarCollapsed ? "Appointments" : ""}>
             <CalendarCheck size={18} /> {!sidebarCollapsed && <span>Appointments</span>}
             {pendingAppts > 0 && (
               <span className="dd-badge-count" style={{ marginLeft: sidebarCollapsed ? '0' : 'auto' }}>{pendingAppts}</span>
@@ -1528,19 +1551,19 @@ Verification Status: Digitally Verified Medical Record
           </button>
 
           <button className={`dd-nav-item${view === VIEWS.PATIENTS ? ' active' : ''}`}
-            onClick={() => setView(VIEWS.PATIENTS)} title={sidebarCollapsed ? "My Patients" : ""}>
+            onClick={() => handleSidebarNav(VIEWS.PATIENTS)} title={sidebarCollapsed ? "My Patients" : ""}>
             <Users size={18} /> {!sidebarCollapsed && <span>My Patients</span>}
           </button>
 
           <button className={`dd-nav-item${view === VIEWS.PATIENT_RECORDS ? ' active' : ''}`}
-            onClick={() => setView(VIEWS.PATIENT_RECORDS)} title={sidebarCollapsed ? "Patient Records" : ""}>
+            onClick={() => handleSidebarNav(VIEWS.PATIENT_RECORDS)} title={sidebarCollapsed ? "Patient Records" : ""}>
             <FileText size={18} /> {!sidebarCollapsed && <span>Patient Records</span>}
           </button>
 
           <div className="dd-nav-divider" />
 
           <button className={`dd-nav-item${view === VIEWS.PROFILE ? ' active' : ''}`}
-            onClick={() => setView(VIEWS.PROFILE)} title={sidebarCollapsed ? "My Profile" : ""}>
+            onClick={() => handleSidebarNav(VIEWS.PROFILE)} title={sidebarCollapsed ? "My Profile" : ""}>
             <User size={18} /> {!sidebarCollapsed && <span>My Profile</span>}
           </button>
         </nav>

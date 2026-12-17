@@ -4,6 +4,7 @@ import { ShieldCheck, Target, Users, Award, HeartPulse, Sparkles, Globe, Zap, Ar
 import ProfileDropdown from '../components/ProfileDropdown';
 import RoleSelectionModal from '../components/RoleSelectionModal';
 import SignupModal from '../components/SignupModal';
+import Footer from '../components/Footer';
 import './About.css';
 
 const About = () => {
@@ -64,6 +65,7 @@ const About = () => {
           <Link to="/about" className="nav-link active">About</Link>
           <Link to="/doctors" className="nav-link">Doctor</Link>
           <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
+          <Link to="/delivery-auth" className="nav-link">Delivery</Link>
           <a href="#contact" className="nav-link">Contact</a>
         </div>
         <div className="nav-actions">
@@ -225,15 +227,7 @@ const About = () => {
       </section>
 
       {/* Footer */}
-      <footer className="premium-footer">
-        <div className="premium-footer-content">
-          <div className="footer-logo">
-            <HeartPulse size={24} color="var(--primary-light)" />
-            <span>Medipulse</span>
-          </div>
-          <p>© {new Date().getFullYear()} MediPulse Healthcare Systems. Designed for the future.</p>
-        </div>
-      </footer>
+      <Footer />
 
       <RoleSelectionModal
         isOpen={isRoleModalOpen}
