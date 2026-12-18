@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-import React, { useEffect } from 'react';
-=======
 import React, { useEffect, useLayoutEffect } from 'react';
->>>>>>> c28d05ea844f96a65578a875370c40a75432892a
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login'; // Admin Login
 import UserLogin from './pages/UserLogin'; // Patient Login
@@ -46,12 +42,8 @@ function App() {
   const shouldShowChatbot = !hideChatbotPaths.some(path => location.pathname.startsWith(path));
 
   useEffect(() => {
-<<<<<<< HEAD
     const savedTheme = localStorage.getItem('medipulseTheme') === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
-  }, []);
-
-=======
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
@@ -73,8 +65,6 @@ function App() {
       };
     }
   }, [location.pathname, location.hash]);
-
->>>>>>> c28d05ea844f96a65578a875370c40a75432892a
   return (
     <>
       <Toaster 

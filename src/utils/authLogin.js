@@ -45,13 +45,21 @@ function persistRoleSession(roleKey, email, data) {
   localStorage.setItem('userToken', data.token);
   localStorage.setItem('userEmail', email);
   localStorage.setItem('userName', data.user?.first_name || email.split('@')[0]);
+  localStorage.setItem('userProfileImg', data.user?.profile_img || '');
+  localStorage.removeItem('pendingReferralCode');
 }
 
-async function tryRoleLogin(config, email, password) {
+async function tryRoleLogin(config, email, password, referralCode = '') {
+  const payload = {
+    email,
+    password,
+    ...(config.key === 'user' && referralCode ? { referral_code: referralCode } : {}),
+  };
+
   const response = await fetch(`${API_BASE_URL}${config.endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(payload),
   });
 
   const data = await response.json().catch(() => ({}));
@@ -68,10 +76,10 @@ async function tryRoleLogin(config, email, password) {
  * accounts without requiring the user to pick a role, and redirects to the
  * matching dashboard.
  */
-export async function performAutoRoleLogin({ email, password }) {
+export async function performAutoRoleLogin({ email, password, referralCode = '' }) {
   const roleOrder = [LOGIN_ROLES.user, LOGIN_ROLES.doctor, LOGIN_ROLES.pharmacist];
   const results = await Promise.allSettled(
-    roleOrder.map((config) => tryRoleLogin(config, email, password))
+    roleOrder.map((config) => tryRoleLogin(config, email, password, referralCode))
   );
 
   const fulfilled = results
