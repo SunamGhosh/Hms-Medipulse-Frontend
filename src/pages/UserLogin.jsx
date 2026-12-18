@@ -53,31 +53,9 @@ const UserLogin = () => {
     setFpSuccessMsg('');
 
     try {
-<<<<<<< HEAD
-      const response = await fetch(`${API_BASE_URL}/user/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password,
-          ...(urlRefCode ? { referral_code: urlRefCode } : {}),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        localStorage.setItem('userToken', data.token);
-        localStorage.setItem('userEmail', email);
-        localStorage.setItem('userName', data.user?.first_name || email.split('@')[0]);
-        localStorage.setItem('userProfileImg', data.user?.profile_img || '');
-        localStorage.removeItem('pendingReferralCode');
-        navigate('/user/dashboard');
-=======
-      const result = await performAutoRoleLogin({ email, password });
+      const result = await performAutoRoleLogin({ email, password, referralCode: urlRefCode });
       if (result.ok) {
         navigate(result.redirectTo);
->>>>>>> c28d05ea844f96a65578a875370c40a75432892a
       } else {
         setErrorMsg(result.message);
       }

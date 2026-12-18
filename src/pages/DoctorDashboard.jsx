@@ -2583,7 +2583,7 @@ Verification Status: Digitally Verified Medical Record
                       )}
 
                       {/* ── Meet Details in Doctor Panel (when consultation completed without follow-up) ── */}
-                      {!Boolean(appt.follow_up_date || appt.assigned_follow_up_date || (appt.follow_up_status && appt.follow_up_status !== 'none')) && (appt.status === 'completed' || appt.prescription_added) && (
+                      {!(appt.follow_up_date || appt.assigned_follow_up_date || (appt.follow_up_status && appt.follow_up_status !== 'none')) && (appt.status === 'completed' || appt.prescription_added) && (
                         <div className="dd-ac-followup-banner" style={{
                           width: '100%',
                           background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',

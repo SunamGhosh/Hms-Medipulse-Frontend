@@ -30,7 +30,7 @@ const Cart = () => {
   const [orderConfirmedInfo, setOrderConfirmedInfo] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
   const [couponEligibility, setCouponEligibility] = useState(null);
-  const [applyWelcomeCoupon, setApplyWelcomeCoupon] = useState(false);
+  const [selectedCartCoupons, setSelectedCartCoupons] = useState([]);
   const [deletePromptItem, setDeletePromptItem] = useState(null);
   const [deleteActionLoading, setDeleteActionLoading] = useState(false);
 
@@ -543,8 +543,9 @@ const Cart = () => {
     }
     setCheckoutLoading(true);
 
-    const activeCartCouponCode = couponEligibility?.bestCartCouponCode || '';
-    const useCoupon = Boolean(applyWelcomeCoupon && activeCartCouponCode);
+    const activeCouponCodes = activeCouponObjs.map(c => c.code);
+    const activeCartCouponCode = activeCouponCodes.join(' + ');
+    const useCoupon = activeCouponCodes.length > 0;
 
     if (paymentMode === 'COD') {
       try {
@@ -559,14 +560,15 @@ const Cart = () => {
           body: JSON.stringify({
             delivery_address: deliveryPayload,
             apply_coupon: useCoupon,
-            coupon_code: useCoupon ? activeCartCouponCode : ''
+            coupon_code: activeCartCouponCode,
+            coupon_codes: activeCouponCodes
           })
         });
         const data = await res.json();
         if (res.ok && data.success) {
           playOrderConfirmationSound();
           setCartItems([]);
-          setApplyWelcomeCoupon(false);
+          setSelectedCartCoupons([]);
           fetchCouponEligibility();
           setOrderConfirmedInfo({
             name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || 'Valued Customer',
@@ -592,7 +594,8 @@ const Cart = () => {
         body: JSON.stringify({
           amount: grandTotal,
           apply_coupon: useCoupon,
-          coupon_code: useCoupon ? activeCartCouponCode : ''
+          coupon_code: activeCartCouponCode,
+          coupon_codes: activeCouponCodes
         })
       });
       const orderData = await orderRes.json();
@@ -626,7 +629,8 @@ const Cart = () => {
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
               apply_coupon: useCoupon,
-              coupon_code: useCoupon ? activeCartCouponCode : '',
+              coupon_code: activeCartCouponCode,
+              coupon_codes: activeCouponCodes,
               delivery_address: {
                 ...address,
                 phone: address.phone || userInfo?.phone || '',
@@ -639,7 +643,7 @@ const Cart = () => {
             playOrderConfirmationSound();
             toast.success('🎉 Payment successful! Your order has been placed.');
             setCartItems([]);
-            setApplyWelcomeCoupon(false);
+            setSelectedCartCoupons([]);
             fetchCouponEligibility();
             setOrderConfirmedInfo({
               name: `${userInfo?.first_name || ''} ${userInfo?.last_name || ''}`.trim() || 'Valued Customer',
@@ -674,10 +678,45 @@ const Cart = () => {
   const totalQty   = cartItems.reduce((s, i) => s + (Number(i.quantity) || 0), 0);
   const hasItems   = cartItems.length > 0;
   const handlingFee = hasItems ? 9 : 0;
-  const activeCartCouponCode = couponEligibility?.bestCartCouponCode || '';
-  const welcomeDiscount = (applyWelcomeCoupon && activeCartCouponCode)
-    ? Math.round(itemsTotal * 0.10 * 100) / 100
-    : 0;
+  const availableCartCoupons = [];
+  if (couponEligibility?.firstOrderEligible) {
+    availableCartCoupons.push({
+      code: 'WELCOME10',
+      percent: 10,
+      title: 'First Order Welcome Coupon',
+      subtitle: 'Apply on your first order',
+    });
+  }
+  if (couponEligibility?.referralBonusEligible) {
+    availableCartCoupons.push({
+      code: couponEligibility.referralBonusCode || 'REF5',
+      percent: Number(couponEligibility.referralBonusPercent || 5),
+      title: 'Referral Medicine Coupon — 5% OFF',
+      subtitle: 'Apply 5% referral discount',
+    });
+  }
+  if (couponEligibility?.referralRewardCartEligible) {
+    availableCartCoupons.push({
+      code: 'REFER5GET10',
+      percent: 10,
+      title: 'Refer 5 Friends Reward — 10% OFF Cart Products',
+    });
+  }
+  const activeCouponObjs = availableCartCoupons.filter(c => selectedCartCoupons.includes(c.code));
+  const toggleCartCoupon = (code) => {
+    setSelectedCartCoupons(prev =>
+      prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
+    );
+  };
+  const welcomeDiscount = Math.min(
+    itemsTotal,
+    Math.round(
+      activeCouponObjs.reduce(
+        (sum, c) => sum + Math.round(itemsTotal * (c.percent / 100) * 100) / 100,
+        0
+      ) * 100
+    ) / 100
+  );
   const grandTotal = Math.max(0, Number((itemsTotal + handlingFee - welcomeDiscount).toFixed(2)));
 
   if (orderConfirmedInfo) {
@@ -976,22 +1015,59 @@ const Cart = () => {
 
             {/* ── Right Column: Summary, Pay & Policy ── */}
             <div className="cart-right-col">
-              {/* ── 10% Cart Coupon Card (First Order / Referral Bonus / 5-Friend Reward) ── */}
-              {activeCartCouponCode && (
-                <CheckoutCouponCard
-                  title={
-                    activeCartCouponCode === 'REFER5GET10'
-                      ? 'Refer 5 Friends Reward — 10% OFF'
-                      : activeCartCouponCode === 'REF10'
-                      ? 'Referral Welcome Bonus — 10% OFF'
-                      : 'First Order Welcome Coupon'
-                  }
-                  couponCode={activeCartCouponCode}
-                  discountAmount={Math.round(itemsTotal * 0.10 * 100) / 100}
-                  applied={applyWelcomeCoupon}
-                  onToggle={() => setApplyWelcomeCoupon(prev => !prev)}
-                />
+              {/* ── Cart Coupons (can apply 10%, 5%, both at once, or none) ── */}
+              {availableCartCoupons.length > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0f766e' }}>
+                    {activeCouponObjs.length === availableCartCoupons.length
+                      ? `All ${availableCartCoupons.length} coupons applied!`
+                      : 'Click coupons to apply one or both:'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedCartCoupons(
+                        activeCouponObjs.length === availableCartCoupons.length
+                          ? []
+                          : availableCartCoupons.map(c => c.code)
+                      )
+                    }
+                    style={{
+                      background: activeCouponObjs.length === availableCartCoupons.length ? '#f1f5f9' : '#0d9488',
+                      color: activeCouponObjs.length === availableCartCoupons.length ? '#334155' : '#ffffff',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '5px 11px',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {activeCouponObjs.length === availableCartCoupons.length ? 'Clear All' : 'Apply Both Coupons'}
+                  </button>
+                </div>
               )}
+
+              {availableCartCoupons.map(coupon => {
+                const isApplied = selectedCartCoupons.includes(coupon.code);
+                const couponDiscountAmt = Math.round(itemsTotal * (coupon.percent / 100) * 100) / 100;
+                return (
+                  <CheckoutCouponCard
+                    key={coupon.code}
+                    title={coupon.title}
+                    subtitle={
+                      coupon.subtitle
+                        ? `${coupon.subtitle} • ${isApplied ? `Saving ₹${couponDiscountAmt.toFixed(2)}` : `Save ₹${couponDiscountAmt.toFixed(2)}`}`
+                        : undefined
+                    }
+                    couponCode={coupon.code}
+                    discountPercent={coupon.percent}
+                    discountAmount={couponDiscountAmt}
+                    applied={isApplied}
+                    onToggle={() => toggleCartCoupon(coupon.code)}
+                  />
+                );
+              })}
 
               {/* ── Bill Details ── */}
               <div className="bill-details-card">
@@ -1012,12 +1088,16 @@ const Cart = () => {
                   <span className="amount">₹{handlingFee.toFixed(2)}</span>
                 </div>
 
-                {welcomeDiscount > 0 && (
-                  <div className="bill-row" style={{ color: '#0d9488', fontWeight: 700 }}>
-                    <span className="label" style={{ color: '#0d9488' }}>10% Coupon ({activeCartCouponCode || 'WELCOME10'})</span>
-                    <span className="amount" style={{ color: '#0d9488' }}>-₹{welcomeDiscount.toFixed(2)}</span>
+                {welcomeDiscount > 0 && activeCouponObjs.map(c => (
+                  <div key={c.code} className="bill-row" style={{ color: '#0d9488', fontWeight: 700 }}>
+                    <span className="label" style={{ color: '#0d9488' }}>
+                      {c.percent}% Coupon ({c.code})
+                    </span>
+                    <span className="amount" style={{ color: '#0d9488' }}>
+                      -₹{(Math.round(itemsTotal * (c.percent / 100) * 100) / 100).toFixed(2)}
+                    </span>
                   </div>
-                )}
+                ))}
 
                 <hr className="bill-divider" />
 

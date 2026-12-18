@@ -6,9 +6,11 @@ import {
   Mic, MicOff, Video, VideoOff, PhoneOff,
   Stethoscope, Clock, RefreshCw, AlertTriangle
 } from 'lucide-react';
+import API_BASE_URL from '../config/api';
 import './VideoCall.css';
 
-const SOCKET_URL = import.meta.env.VITE_URL?.replace('/api', '') || 'http://localhost:5000';
+const API = API_BASE_URL;
+const SOCKET_URL = API_BASE_URL;
 
 const ICE_SERVERS = {
   iceServers: [

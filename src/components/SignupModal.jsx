@@ -15,6 +15,11 @@ const SignupModal = ({ isOpen, onClose }) => {
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState('');
 
+  const [hasReferCode, setHasReferCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get('ref') || localStorage.getItem('pendingReferralCode'));
+  });
+
   const [formData, setFormData] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const refFromUrl = params.get('ref') || localStorage.getItem('pendingReferralCode') || '';
@@ -115,11 +120,13 @@ const SignupModal = ({ isOpen, onClose }) => {
   };
 
   const validate = () => {
-    const { first_name, last_name, email, password, confirmPassword, phone } = formData;
+    const { first_name, last_name, email, password, confirmPassword, phone, referral_code } = formData;
     if (!first_name || !last_name || !email || !password || !confirmPassword || !phone)
       return 'Please fill in all required fields.';
     const phoneRegex = /^[0-9]{10}$/;
     if (!phoneRegex.test(phone)) return 'Phone number must be exactly 10 digits.';
+    if (hasReferCode && !String(referral_code || '').trim())
+      return 'Please enter your refer code or untick the refer code box.';
     if (password.length < 6) return 'Password must be at least 6 characters.';
     if (password !== confirmPassword) return 'Passwords do not match.';
     return null;
@@ -135,7 +142,11 @@ const SignupModal = ({ isOpen, onClose }) => {
     setSuccessMsg('');
 
     try {
-      const { confirmPassword: _, ...payload } = formData;
+      const { confirmPassword: _, ...restPayload } = formData;
+      const payload = {
+        ...restPayload,
+        referral_code: hasReferCode ? String(restPayload.referral_code || '').trim().toUpperCase() : '',
+      };
       const response = await fetch(`${API_BASE_URL}/user/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -321,27 +332,64 @@ const SignupModal = ({ isOpen, onClose }) => {
               </div>
             </div>
 
-            {/* Optional Referral Code */}
+            {/* Refer Code Tick Box & Conditional Input */}
             <div className="signup-field">
-              <label htmlFor="referral_code">
-                Referral Code <span className="optional">(optional — extra 10% OFF)</span>
-              </label>
-              <div className="field-wrap">
-                <Gift size={15} className="field-icon" />
+              <label
+                htmlFor="has_refer_code"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  fontSize: '0.88rem',
+                  fontWeight: 600,
+                  textTransform: 'none',
+                  letterSpacing: '0',
+                  marginBottom: hasReferCode ? '8px' : '0px',
+                  userSelect: 'none',
+                }}
+              >
                 <input
-                  id="referral_code"
-                  name="referral_code"
-                  type="text"
-                  placeholder="Enter friend's referral code"
-                  value={formData.referral_code}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      referral_code: e.target.value.toUpperCase(),
-                    }))
-                  }
+                  id="has_refer_code"
+                  type="checkbox"
+                  checked={hasReferCode}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHasReferCode(checked);
+                    setErrorMsg('');
+                    if (!checked) {
+                      setFormData((prev) => ({ ...prev, referral_code: '' }));
+                    }
+                  }}
+                  style={{ width: '15px', height: '15px', accentColor: '#0d9488', cursor: 'pointer' }}
                 />
-              </div>
+                <span>Do you have a refer code?</span>
+              </label>
+
+              {hasReferCode && (
+                <>
+                  <div className="field-wrap">
+                    <Gift size={15} className="field-icon" />
+                    <input
+                      id="referral_code"
+                      name="referral_code"
+                      type="text"
+                      placeholder="Enter refer code"
+                      value={formData.referral_code}
+                      onChange={(e) => {
+                        setErrorMsg('');
+                        setFormData((prev) => ({
+                          ...prev,
+                          referral_code: e.target.value.toUpperCase(),
+                        }));
+                      }}
+                    />
+                  </div>
+                  <span style={{ fontSize: '0.76rem', color: '#0d9488', marginTop: '4px', display: 'block', fontWeight: 600 }}>
+                    Get extra 5% discount on medicines
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Row: Password + Confirm */}

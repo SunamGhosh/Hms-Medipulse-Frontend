@@ -115,9 +115,7 @@ const ReferFriend = () => {
   };
 
   const count = Number(referralData?.referralCount || 0);
-  const currentCycle = count >= 5 && count % 5 === 0 && (referralData?.rewardsAvailable || 0) > 0
-    ? 5
-    : (count % 5);
+  const currentCycle = count % 5;
   const progressPct = Math.min(100, Math.round((currentCycle / 5) * 100));
 
   return (
@@ -157,9 +155,56 @@ const ReferFriend = () => {
                     Refer Friends &amp; Earn 10% Cart Discount
                   </h2>
                 </div>
-                <p style={{ margin: '0 0 18px', fontSize: 13.5, color: 'rgba(255,255,255,0.92)' }}>
-                  Share MediPulse with your friends! When a new user creates an account or logs in using your referral code, they unlock an <strong>extra 10% OFF welcome bonus</strong>. Every <strong>5 friends</strong> who create an account with your code unlock a <strong>10% discount on your cart products</strong>!
-                </p>
+                {/* Compact 3-Step Referral Process */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                    gap: 10,
+                    margin: '12px 0 16px',
+                  }}
+                >
+                  {[
+                    { step: '1', title: 'Share Your Code', desc: 'Send your code to friends' },
+                    { step: '2', title: 'Friend Joins', desc: 'Gets 5% OFF medicines' },
+                    { step: '3', title: '5 Friends Join', desc: 'You get 10% OFF cart' },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      style={{
+                        background: 'rgba(255,255,255,0.14)',
+                        border: '1px solid rgba(255,255,255,0.28)',
+                        borderRadius: 10,
+                        padding: '10px 12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: '50%',
+                          background: '#ffffff',
+                          color: '#0f766e',
+                          fontSize: 12,
+                          fontWeight: 900,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.step}
+                      </span>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.2 }}>{item.title}</div>
+                        <div style={{ fontSize: 11.5, opacity: 0.9, marginTop: 2 }}>{item.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
 
                 {/* Referral Code Box */}
                 <div
@@ -300,10 +345,10 @@ const ReferFriend = () => {
                     <Sparkles size={20} color="#0d9488" />
                     <div>
                       <strong style={{ fontSize: 14, color: '#0f172a' }}>
-                        Your Extra Referral Welcome Bonus (REF10 — 10% OFF) is Active!
+                        Your Referral Bonus ({referralData.referralBonusCode || 'REF5'} — 5% OFF All Medicines, One Time) is Active!
                       </strong>
                       <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#475569' }}>
-                        Signed up with code {referralData.referredByCode}. Apply REF10 in your cart checkout!
+                        Created account with code {referralData.referredByCode}. Apply {referralData.referralBonusCode || 'REF5'} on medicines in your cart!
                       </p>
                     </div>
                   </div>
@@ -344,7 +389,9 @@ const ReferFriend = () => {
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
                           <CheckCircle2 size={15} color="#16a34a" />
-                          {friend.name}
+                          <span>
+                            <strong>{friend.name}</strong> created an account using your referral
+                          </span>
                         </span>
                         <span style={{ fontSize: 12, color: '#64748b' }}>
                           Joined{' '}

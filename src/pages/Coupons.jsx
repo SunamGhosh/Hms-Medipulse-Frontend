@@ -264,8 +264,9 @@ const Coupons = () => {
                         </button>
                       </div>
 
-                      {/* Active Period & Used / Expired Date */}
+                      {/* Status, Active Date & Expire / Used Date */}
                       <div
+                        className="mo-coupon-meta-box"
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
@@ -275,10 +276,51 @@ const Coupons = () => {
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <CheckCircle2
+                            size={14}
+                            color={
+                              isActive
+                                ? '#15803d'
+                                : isUsed
+                                ? '#1d4ed8'
+                                : isExpired
+                                ? '#b91c1c'
+                                : '#b45309'
+                            }
+                          />
+                          <span>
+                            Status:{' '}
+                            <strong
+                              style={{
+                                color: isActive
+                                  ? '#15803d'
+                                  : isUsed
+                                  ? '#1d4ed8'
+                                  : isExpired
+                                  ? '#b91c1c'
+                                  : '#b45309',
+                              }}
+                            >
+                              {isActive
+                                ? 'Active (Ready to Use)'
+                                : isUsed
+                                ? 'Used'
+                                : isExpired
+                                ? 'Expired'
+                                : 'Locked'}
+                            </strong>
+                          </span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Calendar size={14} color="#0d9488" />
                           <span>
-                            Active Period: <strong>{formatCouponDate(coupon.activeFrom)}</strong> –{' '}
-                            <strong>{formatCouponDate(coupon.expiresAt)}</strong>
+                            Active Date:{' '}
+                            <strong>
+                              {isLocked
+                                ? 'Unlocks when 5 friends join'
+                                : formatCouponDate(coupon.activeFrom)}
+                            </strong>
                           </span>
                         </div>
 
@@ -293,7 +335,7 @@ const Coupons = () => {
                             }}
                           >
                             <CheckCircle2 size={14} />
-                            <span>Used on {formatCouponDate(coupon.usedAt)}</span>
+                            <span>Used Date: {formatCouponDate(coupon.usedAt)}</span>
                           </div>
                         )}
 
@@ -308,7 +350,10 @@ const Coupons = () => {
                             }}
                           >
                             <Clock size={14} />
-                            <span>Expired on {formatCouponDate(coupon.expiresAt)}</span>
+                            <span>
+                              Expire Date: {formatCouponDate(coupon.expiresAt)}
+                              {coupon.expiryReason ? ` (${coupon.expiryReason})` : ''}
+                            </span>
                           </div>
                         )}
 
@@ -323,7 +368,12 @@ const Coupons = () => {
                             }}
                           >
                             <Clock size={14} />
-                            <span>Expires on {formatCouponDate(coupon.expiresAt)}</span>
+                            <span>
+                              Expire Date:{' '}
+                              {coupon.isLifetime
+                                ? 'Lifetime (valid until 1st order/booking)'
+                                : formatCouponDate(coupon.expiresAt)}
+                            </span>
                           </div>
                         )}
 
@@ -339,8 +389,7 @@ const Coupons = () => {
                           >
                             <Lock size={14} />
                             <span>
-                              Progress: {coupon.progressCount} / {coupon.targetCount} referrals (Expires{' '}
-                              {formatCouponDate(coupon.expiresAt)})
+                              {coupon.progressCount}/{coupon.targetCount} referrals • Valid 15 days once unlocked
                             </span>
                           </div>
                         )}

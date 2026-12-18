@@ -131,6 +131,8 @@ const UserDashboard = () => {
   const [processingPayment, setProcessingPayment] = useState(false);
   const [couponEligibility, setCouponEligibility] = useState(null);
   const [applyApptCoupon, setApplyApptCoupon] = useState(false);
+  const [referralInfo, setReferralInfo] = useState(null);
+  const prevReferralCountRef = React.useRef(null);
 
   /* ── Follow-up Request Modal State ── */
   const [userApptFilter, setUserApptFilter] = useState('all');
@@ -731,6 +733,26 @@ const UserDashboard = () => {
     } catch { /* silent */ }
   }, []);
 
+  const fetchReferralInfo = useCallback(async (isPolling = false) => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetch(`${API}/user/referral`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const nextCount = Number(data.referralCount || 0);
+        if (isPolling && prevReferralCountRef.current !== null && nextCount > prevReferralCountRef.current) {
+          const latestName = data.referredUsers?.[0]?.name || 'A friend';
+          toast.success(`🎉 ${latestName} created an account using your referral!`);
+        }
+        prevReferralCountRef.current = nextCount;
+        setReferralInfo(data);
+      }
+    } catch { /* silent */ }
+  }, []);
+
   useEffect(() => {
     fetchAppointments();
     fetchPatients();
@@ -738,10 +760,12 @@ const UserDashboard = () => {
     fetchOrders();
     fetchMyPatientPrescriptions();
     fetchCouponEligibility();
+    fetchReferralInfo();
 
     const pollInterval = setInterval(() => {
       fetchAppointments(true);
       fetchOrders(true);
+      fetchReferralInfo(true);
     }, 5000);
 
     const handleResize = () => {
@@ -755,7 +779,7 @@ const UserDashboard = () => {
       clearInterval(pollInterval);
       window.removeEventListener('resize', handleResize);
     };
-  }, [fetchAppointments, fetchPatients, fetchProfile, fetchOrders, fetchMyPatientPrescriptions, fetchCouponEligibility]);
+  }, [fetchAppointments, fetchPatients, fetchProfile, fetchOrders, fetchMyPatientPrescriptions, fetchCouponEligibility, fetchReferralInfo]);
 
   /* refresh after booking */
   const handleBookClose = () => {
@@ -1277,6 +1301,57 @@ Verification Status: Digitally Verified Medical Record
               onOrderClick={() => navigate('/pharmacy')}
               onBookAppointmentClick={() => setIsBookModalOpen(true)}
             />
+
+            {/* Live Referral Sign-ups & 5-Friend 10% Cart Discount Status */}
+            {referralInfo && (referralInfo.referredUsers?.length > 0 || referralInfo.rewardsAvailable > 0) && (
+              <section className="ud-section">
+                <div className="ud-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                  <h2 className="ud-section-title">Referral Activity</h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span className="ud-stat-badge">
+                      {referralInfo.referralCount || 0} Joined ({(referralInfo.referralCount || 0) % 5}/5 toward 10% Cart Discount)
+                    </span>
+                    {referralInfo.rewardsAvailable > 0 && (
+                      <Link
+                        to="/cart"
+                        style={{
+                          background: '#0d9488',
+                          color: '#ffffff',
+                          padding: '6px 12px',
+                          borderRadius: '10px',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        10% Cart Discount Ready ({referralInfo.rewardsAvailable}) →
+                      </Link>
+                    )}
+                    <Link to="/refer" style={{ color: '#0d9488', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
+                      Details →
+                    </Link>
+                  </div>
+                </div>
+                <div className="ud-section-body">
+                  <ul className="ud-activity-list">
+                    {(referralInfo.referredUsers || []).slice(0, 5).map((friend, idx) => (
+                      <li key={`${friend.name}-${idx}`} className="ud-activity-item">
+                        <div className="ud-activity-dot ud-activity-dot--green" />
+                        <div className="ud-activity-content">
+                          <p className="ud-activity-title">
+                            <strong>{friend.name}</strong> created an account using your referral
+                          </p>
+                          <div className="ud-activity-meta">
+                            <Clock size={11} />
+                            <span>{formatDate(friend.joinedAt)}</span>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )}
 
             {/* Quick Actions */}
             <section className="ud-section">
