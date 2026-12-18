@@ -19,8 +19,9 @@ import {
 } from '../utils/appointmentFilters';
 import './PharmacistDashboard.css';
 import DoctorLocationMapModal from '../components/DoctorLocationMapModal';
+import API_BASE_URL from '../config/api';
 
-const API = import.meta.env.VITE_URL || 'http://localhost:5000';
+const API = API_BASE_URL;
 const getToken = () => sessionStorage.getItem('pharmacistToken') || localStorage.getItem('pharmacistToken');
 
 const formatImgUrl = (img) => {
@@ -651,7 +652,7 @@ const PharmacistDashboard = () => {
   const fetchActiveDoctors = useCallback(async () => {
     setDoctorsLoading(true);
     try {
-      const apiBase = API || import.meta.env.VITE_URL || 'http://localhost:5000';
+      const apiBase = API || API_BASE_URL;
       const res = await fetch(`${apiBase}/doctor/active`);
       const data = await res.json();
       if (res.ok) {

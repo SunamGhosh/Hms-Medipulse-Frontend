@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Plus, Trash2, Loader2, Save, FileText, Pill, CalendarCheck, Search, ChevronDown, Check, Download, Building2, Stethoscope } from 'lucide-react';
+import API_BASE_URL from '../config/api';
 import './WritePrescriptionModal.css';
 
-const API = import.meta.env.VITE_URL;
+const API = API_BASE_URL;
 const getToken = () => localStorage.getItem('doctorToken');
 
 const DOSAGE_OPTIONS = [

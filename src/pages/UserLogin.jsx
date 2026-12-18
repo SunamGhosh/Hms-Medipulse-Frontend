@@ -53,7 +53,15 @@ const UserLogin = () => {
     setFpSuccessMsg('');
 
     try {
+<<<<<<< HEAD
       const result = await performAutoRoleLogin({ email, password, referralCode: urlRefCode });
+=======
+      const result = await performAutoRoleLogin({
+        email,
+        password,
+        referralCode: urlRefCode,
+      });
+>>>>>>> ff271c2006e8dac37c170f6912a3e30bbf2043df
       if (result.ok) {
         navigate(result.redirectTo);
       } else {

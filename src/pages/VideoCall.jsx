@@ -9,7 +9,10 @@ import {
 import API_BASE_URL from '../config/api';
 import './VideoCall.css';
 
+<<<<<<< HEAD
 const API = API_BASE_URL;
+=======
+>>>>>>> ff271c2006e8dac37c170f6912a3e30bbf2043df
 const SOCKET_URL = API_BASE_URL;
 
 const ICE_SERVERS = {
@@ -507,7 +510,7 @@ const VideoCall = () => {
 
     if (isDoctor && cleanApptId && token) {
       try {
-        const API = import.meta.env.VITE_URL || 'http://localhost:5000/api';
+        const API = API_BASE_URL;
         if (isFollowUpCall) {
           await fetch(`${API}/appointment/doctor/${cleanApptId}/followup-complete`, {
             method: 'POST',

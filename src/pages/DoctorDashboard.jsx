@@ -23,8 +23,9 @@ import './DoctorDashboard.css';
 import './AppointmentsList.css';
 import WritePrescriptionModal from '../components/WritePrescriptionModal';
 import PatientRecordsModal from '../components/PatientRecordsModal';
+import API_BASE_URL from '../config/api';
 
-const API = import.meta.env.VITE_URL;
+const API = API_BASE_URL;
 const getToken = () => sessionStorage.getItem('doctorToken') || localStorage.getItem('doctorToken');
 
 const formatTime24 = (timeStr) => {

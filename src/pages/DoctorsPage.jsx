@@ -206,7 +206,6 @@ const DoctorsPage = () => {
             <Link to="/about" className="nav-link">About</Link>
             <Link to="/doctors" className="nav-link active">Doctor</Link>
             <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
-            <Link to="/delivery-auth" className="nav-link">Delivery</Link>
             <a href="#contact" className="nav-link">Contact</a>
           </div>
           <div className="nav-actions">

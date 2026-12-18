@@ -287,7 +287,6 @@ const PharmacyPage = () => {
             <Link to="/about" className="nav-link">About</Link>
             <Link to="/doctors" className="nav-link">Doctor</Link>
             <Link to="/pharmacy" className="nav-link active">Pharmacy</Link>
-            <Link to="/delivery-auth" className="nav-link">Delivery</Link>
             <a href="#contact" className="nav-link">Contact</a>
           </div>
           <div className="nav-actions">

@@ -50,10 +50,19 @@ function persistRoleSession(roleKey, email, data) {
 }
 
 async function tryRoleLogin(config, email, password, referralCode = '') {
+<<<<<<< HEAD
   const payload =
     config.key === 'user' && referralCode
       ? { email, password, referral_code: referralCode }
       : { email, password };
+=======
+  const payload = {
+    email,
+    password,
+    ...(config.key === 'user' && referralCode ? { referral_code: referralCode } : {}),
+  };
+
+>>>>>>> ff271c2006e8dac37c170f6912a3e30bbf2043df
   const response = await fetch(`${API_BASE_URL}${config.endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
