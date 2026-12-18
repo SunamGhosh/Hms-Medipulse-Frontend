@@ -4,9 +4,10 @@ import {
   Calendar, Clock, Stethoscope, Plus, Video, MapPin, FileText, Loader2
 } from 'lucide-react';
 import { CheckoutCouponCard } from './WelcomeCouponCard';
+import API_BASE_URL from '../config/api';
 import './BookAppointmentModal.css';
 
-const API = import.meta.env.VITE_URL || 'http://localhost:5000';
+const API = API_BASE_URL;
 
 /* ── helpers ── */
 const getToken = () => localStorage.getItem('userToken');

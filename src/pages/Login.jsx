@@ -33,7 +33,7 @@ const Login = () => {
       setIsLoading(true);
       setErrorMsg('');
       try {
-        const response = await fetch(`${import.meta.env.VITE_URL}/admin/login`, {
+        const response = await fetch(`${API_BASE_URL}/admin/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, password })
@@ -76,7 +76,7 @@ const Login = () => {
     setForgotSuccessMsg('');
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_URL}/admin/reset-password`, {
+      const response = await fetch(`${API_BASE_URL}/admin/reset-password`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, newPassword: forgotNewPassword })

@@ -7,9 +7,10 @@ import SignupModal from '../components/SignupModal';
 import BookAppointmentModal from '../components/BookAppointmentModal';
 import ProfileDropdown from '../components/ProfileDropdown';
 import Footer from '../components/Footer';
+import API_BASE_URL from '../config/api';
 import './Home.css';
 
-const API = import.meta.env.VITE_URL || 'http://localhost:4000/api';
+const API = API_BASE_URL;
 
 const Home = () => {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ const Home = () => {
   const fetchCart = async () => {
     if (!token) return;
     try {
-      const response = await fetch('http://localhost:5000/cart', {
+      const response = await fetch(`${API}/cart`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -74,7 +75,7 @@ const Home = () => {
     
     const fetchMedicines = async () => {
       try {
-        const res = await fetch('http://localhost:5000/medicine');
+        const res = await fetch(`${API}/medicine`);
         const data = await res.json();
         if (data.success) {
           setMedicines(data.data || []);
@@ -97,7 +98,7 @@ const Home = () => {
     }
     
     try {
-      const response = await fetch('http://localhost:5000/cart/add', {
+      const response = await fetch(`${API}/cart/add`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
