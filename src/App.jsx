@@ -28,6 +28,7 @@ import AdminSettings from './pages/AdminSettings';
 import DeliveryAuth from './pages/DeliveryAuth';
 import DeliveryDashboard from './pages/DeliveryDashboard';
 import OrdersList from './pages/OrdersList';
+import DeliveryPartnersList from './pages/DeliveryPartnersList';
 import ContactUs from './pages/ContactUs';
 import SavedAddresses from './pages/SavedAddresses';
 import Coupons from './pages/Coupons';
@@ -114,6 +115,7 @@ function App() {
           <Route path="pharmacists" element={<PharmacistsList />} />
           <Route path="appointments" element={<AppointmentsList />} />
           <Route path="orders" element={<OrdersList />} />
+          <Route path="delivery-partners" element={<DeliveryPartnersList />} />
           <Route path="medicines" element={<MedicinesList />} />
           <Route path="medicine-requests" element={<MedicineRequestsList />} />
           <Route path="medical-records" element={<MedicalRecordsList />} />
