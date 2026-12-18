@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LayoutDashboard, Users, UserRound, Settings, LogOut, Activity, User, CalendarDays, Pill, FileText, FileCheck, ChevronLeft, ChevronRight, Truck } from 'lucide-react';
+import { LayoutDashboard, Users, UserRound, Settings, LogOut, User, CalendarDays, Pill, FileText, FileCheck, ChevronLeft, ChevronRight, Truck, UserCheck } from 'lucide-react';
 import './Sidebar.css';
 
 const Sidebar = ({ isCollapsed, toggleCollapse }) => {
@@ -38,6 +38,7 @@ const Sidebar = ({ isCollapsed, toggleCollapse }) => {
     { name: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
     { name: 'Appointments', icon: CalendarDays, path: '/admin/appointments' },
     { name: 'Orders & Deliveries', icon: Truck, path: '/admin/orders' },
+    { name: 'Delivery Partners', icon: UserCheck, path: '/admin/delivery-partners' },
     { name: 'Patients', icon: Users, path: '/admin/patients' },
     { name: 'Doctors', icon: UserRound, path: '/admin/doctors' },
     { name: 'Pharmacists', icon: Users, path: '/admin/pharmacists' },

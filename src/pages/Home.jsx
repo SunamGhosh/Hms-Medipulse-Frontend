@@ -202,7 +202,6 @@ const Home = () => {
           <Link to="/about" className="nav-link">About</Link>
           <Link to="/doctors" className="nav-link">Doctor</Link>
           <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
-          <Link to="/delivery-auth" className="nav-link">Delivery</Link>
           <Link to="/contact" className="nav-link">Contact</Link>
         </div>
         <div className="nav-actions">

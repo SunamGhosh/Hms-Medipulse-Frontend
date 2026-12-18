@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import toast, { Toaster } from 'react-hot-toast';
 import {
   Mail, Lock, User, Phone, Truck, ArrowRight, Eye, EyeOff,
-  ArrowLeft, ShieldCheck, Zap
+  ArrowLeft, ShieldCheck, Zap, Clock, AlertCircle
 } from 'lucide-react';
 import Header from '../components/Header';
 import API_BASE_URL from '../config/api';
@@ -14,6 +14,7 @@ const DeliveryAuth = () => {
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [authNotice, setAuthNotice] = useState(null); // { type: 'pending' | 'error', text: string }
 
   const [formData, setFormData] = useState({
     first_name: '',
@@ -26,10 +27,12 @@ const DeliveryAuth = () => {
 
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    if (authNotice) setAuthNotice(null);
   };
 
   const handleFillDemo = () => {
     setIsLogin(true);
+    setAuthNotice(null);
     setFormData(prev => ({
       ...prev,
       email: 'driver1@medipulse.com',
@@ -41,6 +44,7 @@ const DeliveryAuth = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setAuthNotice(null);
 
     try {
       const endpoint = isLogin ? '/delivery/login' : '/delivery/register';
@@ -53,12 +57,37 @@ const DeliveryAuth = () => {
       const data = await response.json();
 
       if (data.success) {
-        toast.success(data.message || (isLogin ? 'Login successful!' : 'Registered successfully!'));
+        if (!isLogin || data.pendingApproval || !data.token) {
+          const msg = data.message || 'Registration request submitted! Please wait for Admin approval before logging in.';
+          toast.success(msg);
+          setAuthNotice({ type: 'pending', text: msg });
+          setIsLogin(true);
+          setFormData(prev => ({
+            ...prev,
+            first_name: '',
+            last_name: '',
+            phone: '',
+            vehicle_number: '',
+            password: ''
+          }));
+          return;
+        }
+
+        toast.success(data.message || 'Login successful!');
         localStorage.setItem('deliveryToken', data.token);
         localStorage.setItem('deliveryBoy', JSON.stringify(data.deliveryBoy));
-        setTimeout(() => navigate('/delivery-dashboard'), 1200);
+        setTimeout(() => navigate('/delivery-dashboard'), 900);
       } else {
-        toast.error(data.message || 'Authentication failed');
+        const msg = data.message || 'Authentication failed';
+        toast.error(msg);
+        if (response.status === 403 || data.approval_status) {
+          setAuthNotice({
+            type: data.approval_status === 'pending' ? 'pending' : 'error',
+            text: msg
+          });
+        } else {
+          setAuthNotice({ type: 'error', text: msg });
+        }
       }
     } catch {
       toast.error('Network error. Please make sure the backend is running.');
@@ -98,7 +127,7 @@ const DeliveryAuth = () => {
           <p>
             {isLogin
               ? 'Sign in to access your assigned orders, routes & OTPs'
-              : 'Register your vehicle as an official MediPulse partner'}
+              : 'Submit your details for Admin approval to become a partner'}
           </p>
         </div>
 
@@ -107,18 +136,26 @@ const DeliveryAuth = () => {
           <button
             type="button"
             className={`delivery-tab ${isLogin ? 'active' : ''}`}
-            onClick={() => setIsLogin(true)}
+            onClick={() => { setIsLogin(true); setAuthNotice(null); }}
           >
             Sign In
           </button>
           <button
             type="button"
             className={`delivery-tab ${!isLogin ? 'active' : ''}`}
-            onClick={() => setIsLogin(false)}
+            onClick={() => { setIsLogin(false); setAuthNotice(null); }}
           >
             Register Partner
           </button>
         </div>
+
+        {/* Approval / Error Banner */}
+        {authNotice && (
+          <div className={`delivery-notice-banner delivery-notice-${authNotice.type}`} role="alert">
+            {authNotice.type === 'pending' ? <Clock size={17} /> : <AlertCircle size={17} />}
+            <span>{authNotice.text}</span>
+          </div>
+        )}
 
         {/* Auth Form */}
         <form onSubmit={handleSubmit} className="delivery-form">
@@ -210,7 +247,7 @@ const DeliveryAuth = () => {
           </div>
 
           <button type="submit" className="delivery-submit-btn" disabled={loading}>
-            {loading ? 'Signing In...' : (isLogin ? 'Sign In to Fleet' : 'Register Partner')}
+            {loading ? 'Processing...' : (isLogin ? 'Sign In to Fleet' : 'Submit Registration Request')}
             {!loading && <ArrowRight size={18} />}
           </button>
         </form>
@@ -240,12 +277,13 @@ const DeliveryAuth = () => {
             <span><Truck size={14} color="#0d9488" /> Real-time GPS</span>
           </div>
           <p className="delivery-toggle-text">
-            {isLogin ? 'Need to register a vehicle?' : 'Already a registered partner?'}{' '}
+            {isLogin ? 'Need to register a vehicle?' : 'Already an approved partner?'}{' '}
             <button
               type="button"
               onClick={() => {
                 setIsLogin(!isLogin);
                 setShowPassword(false);
+                setAuthNotice(null);
               }}
               className="delivery-toggle-link"
             >
