@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { X, ShieldCheck, Loader2, CalendarCheck, Pill } from 'lucide-react';
+import API_BASE_URL from '../config/api';
 import './PatientRecordsModal.css';
 
-const API = import.meta.env.VITE_URL;
+const API = API_BASE_URL;
 const getToken = () => localStorage.getItem('doctorToken');
 
 const PatientRecordsModal = ({ isOpen, onClose, patient }) => {

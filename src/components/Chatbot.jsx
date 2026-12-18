@@ -2,9 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Bot, Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Link } from 'react-router-dom';
+import API_BASE_URL from '../config/api';
 import './Chatbot.css';
 
-const API = import.meta.env.VITE_URL || 'http://localhost:4000/api';
+const API = API_BASE_URL;
 
 const initialOptions = [
   { label: 'Help me book an appointment.', value: 'book_appointment' },

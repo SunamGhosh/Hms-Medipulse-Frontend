@@ -6,9 +6,10 @@ import {
   Mic, MicOff, Video, VideoOff, PhoneOff,
   Stethoscope, Clock, RefreshCw, AlertTriangle
 } from 'lucide-react';
+import API_BASE_URL from '../config/api';
 import './VideoCall.css';
 
-const SOCKET_URL = import.meta.env.VITE_URL?.replace('/api', '') || 'http://localhost:5000';
+const SOCKET_URL = API_BASE_URL;
 
 const ICE_SERVERS = {
   iceServers: [
@@ -505,7 +506,7 @@ const VideoCall = () => {
 
     if (isDoctor && cleanApptId && token) {
       try {
-        const API = import.meta.env.VITE_URL || 'http://localhost:5000/api';
+        const API = API_BASE_URL;
         if (isFollowUpCall) {
           await fetch(`${API}/appointment/doctor/${cleanApptId}/followup-complete`, {
             method: 'POST',
