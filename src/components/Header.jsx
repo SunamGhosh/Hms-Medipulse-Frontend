@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import MobileNavMenu from './MobileNavMenu';
 import './Header.css';
 
 const Header = () => {
@@ -17,12 +18,13 @@ const Header = () => {
         <Link to="/about" className="nav-link">About</Link>
         <Link to="/doctors" className="nav-link">Doctor</Link>
         <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
-        <a href="#contact" className="nav-link">Contact</a>
+        <Link to="/contact" className="nav-link">Contact</Link>
       </div>
       <div className="nav-actions">
         {dashboardPath && (
           <Link to={dashboardPath} className="btn-dashboard">Dashboard</Link>
         )}
+        <MobileNavMenu />
       </div>
     </nav>
   );

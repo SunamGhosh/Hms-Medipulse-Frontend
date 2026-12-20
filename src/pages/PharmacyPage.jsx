@@ -1,6 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Heart, Search, X } from 'lucide-react';
+import {
+  ShoppingCart,
+  Heart,
+  Search,
+  X,
+  LayoutGrid,
+  Pill,
+  FlaskConical,
+  Syringe,
+  Droplets,
+  Package,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import RoleSelectionModal from '../components/RoleSelectionModal';
 import SignupModal from '../components/SignupModal';
@@ -8,6 +19,7 @@ import ProfileDropdown from '../components/ProfileDropdown';
 import UserSidebar from '../components/UserSidebar';
 import BookAppointmentModal from '../components/BookAppointmentModal';
 import Footer from '../components/Footer';
+import MobileNavMenu from '../components/MobileNavMenu';
 import API_BASE_URL from '../config/api';
 import './PharmacyPage.css';
 
@@ -21,6 +33,24 @@ const categories = [
   'Powder',
   'Other'
 ];
+
+const getCategoryIcon = (cat) => {
+  switch (cat) {
+    case 'Tablet':
+    case 'Capsule':
+      return Pill;
+    case 'Syrup':
+    case 'Powder':
+      return FlaskConical;
+    case 'Injection':
+      return Syringe;
+    case 'Drops':
+    case 'Cream':
+      return Droplets;
+    default:
+      return Package;
+  }
+};
 
 const API = API_BASE_URL;
 
@@ -287,7 +317,7 @@ const PharmacyPage = () => {
             <Link to="/about" className="nav-link">About</Link>
             <Link to="/doctors" className="nav-link">Doctor</Link>
             <Link to="/pharmacy" className="nav-link active">Pharmacy</Link>
-            <a href="#contact" className="nav-link">Contact</a>
+            <Link to="/contact" className="nav-link">Contact</Link>
           </div>
           <div className="nav-actions">
             <button className="btn-outline" onClick={() => setIsSignupModalOpen(true)}>
@@ -296,6 +326,10 @@ const PharmacyPage = () => {
             <button className="btn-primary-nav" onClick={() => setIsRoleModalOpen(true)}>
               Login
             </button>
+            <MobileNavMenu
+              onOpenLogin={() => setIsRoleModalOpen(true)}
+              onOpenSignup={() => setIsSignupModalOpen(true)}
+            />
           </div>
         </nav>
       )}
@@ -350,30 +384,41 @@ const PharmacyPage = () => {
           {/* Left Sidebar: Categories */}
           <aside className="pp-sidebar">
             <ul className="pp-category-list">
-              <li 
+              <li
                 className={`pp-category-item ${selectedCategory === '' && !showWishlistOnly ? 'active' : ''}`}
                 onClick={() => {
                   setSelectedCategory('');
                   setShowWishlistOnly(false);
                 }}
               >
-                All Categories
+                <span className="pp-rail-icon">
+                  <LayoutGrid size={17} />
+                </span>
+                <span className="pp-rail-label pp-label-desktop">All Categories</span>
+                <span className="pp-rail-label pp-label-mobile">All</span>
               </li>
-              {categories.map((cat, idx) => (
-                <li 
-                  key={idx} 
-                  className={`pp-category-item ${selectedCategory === cat && !showWishlistOnly ? 'active' : ''}`}
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    setShowWishlistOnly(false);
-                  }}
-                >
-                  {cat}
-                </li>
-              ))}
+              {categories.map((cat, idx) => {
+                const CatIcon = getCategoryIcon(cat);
+                return (
+                  <li
+                    key={idx}
+                    className={`pp-category-item ${selectedCategory === cat && !showWishlistOnly ? 'active' : ''}`}
+                    onClick={() => {
+                      setSelectedCategory(cat);
+                      setShowWishlistOnly(false);
+                    }}
+                    title={cat}
+                  >
+                    <span className="pp-rail-icon">
+                      <CatIcon size={17} />
+                    </span>
+                    <span className="pp-rail-label">{cat}</span>
+                  </li>
+                );
+              })}
 
               {token && (
-                <li 
+                <li
                   className={`pp-category-item pp-category-item-wishlist ${showWishlistOnly ? 'active' : ''}`}
                   onClick={() => {
                     setShowWishlistOnly(!showWishlistOnly);
@@ -381,9 +426,13 @@ const PharmacyPage = () => {
                   }}
                   title="Filter to only wishlisted items"
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="pp-rail-icon wishlist">
+                    <Heart size={16} fill="#e11d48" color="#e11d48" />
+                  </span>
+                  <span className="pp-desktop-wishlist-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Heart size={16} fill="#e11d48" color="#e11d48" /> My Wishlist
                   </span>
+                  <span className="pp-rail-label pp-label-mobile">Wishlist</span>
                   <span className="pp-wishlist-count-pill">{wishlistTotalItems}</span>
                 </li>
               )}

@@ -53,15 +53,11 @@ const UserLogin = () => {
     setFpSuccessMsg('');
 
     try {
-<<<<<<< HEAD
-      const result = await performAutoRoleLogin({ email, password, referralCode: urlRefCode });
-=======
       const result = await performAutoRoleLogin({
         email,
         password,
         referralCode: urlRefCode,
       });
->>>>>>> ff271c2006e8dac37c170f6912a3e30bbf2043df
       if (result.ok) {
         navigate(result.redirectTo);
       } else {
@@ -326,18 +322,27 @@ const UserLogin = () => {
           </form>
         )}
 
-        {/* Signup redirect */}
-        <p className="ul-redirect">
-          Don&apos;t have an account?{' '}
+        {/* Signup button */}
+        <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button
             type="button"
-            className="ul-redirect-link"
             onClick={() => setIsSignupModalOpen(true)}
-            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }}
+            style={{
+              width: '100%',
+              padding: '12px 16px',
+              borderRadius: '12px',
+              border: '1.5px solid #99f6e4',
+              background: '#f0fdfa',
+              color: '#0d9488',
+              fontSize: '15px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
           >
-            Create one free →
+            Sign Up
           </button>
-        </p>
+        </div>
 
         {/* Trust badges */}
         <div className="ul-trust-row">
