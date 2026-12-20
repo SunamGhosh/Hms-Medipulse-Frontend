@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
+import MobileNavMenu from '../components/MobileNavMenu';
 import { OrderExchangeGate, formatGateDate } from '../components/OrderExtrasSection';
 import API_BASE_URL from '../config/api';
 import './ContactUs.css';
@@ -420,6 +421,7 @@ const ContactUs = () => {
           ) : (
             <Link to="/login" className="hc-login-btn">Login</Link>
           )}
+          <MobileNavMenu />
         </div>
       </nav>
 

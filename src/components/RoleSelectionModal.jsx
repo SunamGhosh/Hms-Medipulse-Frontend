@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { X, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Mail, Lock, Eye, EyeOff, ArrowRight, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { performAutoRoleLogin } from '../utils/authLogin';
+import SignupModal from './SignupModal';
 import './RoleSelectionModal.css';
 
 const RoleSelectionModal = ({ isOpen, onClose }) => {
@@ -10,9 +11,28 @@ const RoleSelectionModal = ({ isOpen, onClose }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSignupOpen, setIsSignupOpen] = useState(false);
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (!isOpen) {
+      setIsSignupOpen(false);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  if (isSignupOpen) {
+    return (
+      <SignupModal
+        isOpen={true}
+        onClose={() => {
+          setIsSignupOpen(false);
+          onClose();
+        }}
+      />
+    );
+  }
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -99,6 +119,19 @@ const RoleSelectionModal = ({ isOpen, onClose }) => {
           <button type="submit" className="login-button" disabled={isLoading}>
             {isLoading ? 'Signing in...' : 'Sign In'}
             {!isLoading && <ArrowRight size={18} />}
+          </button>
+
+          <div className="modal-signup-divider">
+            <span>New to MediPulse?</span>
+          </div>
+
+          <button
+            type="button"
+            className="modal-signup-button"
+            onClick={() => setIsSignupOpen(true)}
+          >
+            <UserPlus size={17} />
+            <span>Sign Up</span>
           </button>
         </form>
       </div>

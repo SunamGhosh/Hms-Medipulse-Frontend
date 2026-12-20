@@ -5,6 +5,7 @@ import ProfileDropdown from '../components/ProfileDropdown';
 import RoleSelectionModal from '../components/RoleSelectionModal';
 import SignupModal from '../components/SignupModal';
 import Footer from '../components/Footer';
+import MobileNavMenu from '../components/MobileNavMenu';
 import './About.css';
 
 const About = () => {
@@ -89,6 +90,10 @@ const About = () => {
               </button>
             </>
           )}
+          <MobileNavMenu
+            onOpenLogin={() => setIsRoleModalOpen(true)}
+            onOpenSignup={() => setIsSignupModalOpen(true)}
+          />
         </div>
       </nav>
 
