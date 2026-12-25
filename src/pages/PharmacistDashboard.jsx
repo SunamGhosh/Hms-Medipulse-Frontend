@@ -5,9 +5,10 @@ import {
   AlertCircle, Loader2, Users, Check, Pill, Edit3, Lock, Plus, Search, Package,
   ShoppingCart, X, Building2, Phone, Award, FileCheck, MapPin, Calendar,
   AlertTriangle, Eye, EyeOff, RefreshCw, FileText, Stethoscope, Tag, Percent, ChevronLeft, ChevronRight, Download, CreditCard, Banknote, Video,
-  Edit, Upload, Image as ImageIcon, CalendarDays
+  Edit, Upload, Image as ImageIcon, CalendarDays, RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { confirmAction } from '../components/ConfirmModal';
 import {
   APPOINTMENT_STATUS_TABS,
   APPOINTMENT_DATE_TABS,
@@ -43,6 +44,8 @@ const STATUS_CONFIG = {
 
 const VIEWS = {
   DASHBOARD: 'dashboard',
+  ORDERS: 'orders',
+  EXCHANGE_RETURNS: 'exchange_returns',
   APPOINTMENTS: 'appointments',
   INVENTORY: 'inventory',
   REQUESTS: 'requests',
@@ -140,6 +143,39 @@ const PharmacistDashboard = () => {
   const [reqCancelCategory, setReqCancelCategory] = useState('Stock No Longer Required');
   const [reqCancelReasonText, setReqCancelReasonText] = useState('');
   const [cancellingReq, setCancellingReq] = useState(false);
+
+  // Customer Medicine Orders (Pharmacist Approval, Stock Check & Accept -> Packed)
+  const [customerOrders, setCustomerOrders] = useState([]);
+  const [customerOrdersLoading, setCustomerOrdersLoading] = useState(false);
+  const [custOrderFilter, setCustOrderFilter] = useState('pending_pack'); // 'pending_pack' | 'packed_sent' | 'all'
+  const [packingOrderId, setPackingOrderId] = useState('');
+
+  // Exchange & Returns (Pharmacist Stock Check, Approve/Reject & Restock)
+  const [exchangeOrders, setExchangeOrders] = useState([]);
+  const [exchangeLoading, setExchangeLoading] = useState(false);
+  const [erActionKey, setErActionKey] = useState('');
+  const [pharmUpiInputs, setPharmUpiInputs] = useState({});
+  const [rejectTarget, setRejectTarget] = useState(null); // { orderId, itemIndex, medicineName }
+  const [rejectReason, setRejectReason] = useState('Product opened / seal broken');
+
+  // Add Medicine Modal (from Pharmacist e.g. Rubina rubina@gmail.com)
+  const [showAddMedModal, setShowAddMedModal] = useState(false);
+  const [addingMed, setAddingMed] = useState(false);
+  const [medImageFile, setMedImageFile] = useState(null);
+  const [addMedForm, setAddMedForm] = useState({
+    medicine_name: '',
+    generic_name: '',
+    category: 'Tablet',
+    manufacturer: '',
+    strength: '',
+    unit: 'Strip',
+    price: '',
+    stock_available: '',
+    mfg_date: '',
+    expiry_date: '',
+    description: '',
+    requires_prescription: false,
+  });
 
   // Doctor Location Map Modal state
   const [showDoctorMapModal, setShowDoctorMapModal] = useState(false);
@@ -733,6 +769,194 @@ const PharmacistDashboard = () => {
     } catch { /* silent */ }
   }, []);
 
+  // Fetch Customer Medicine Orders for Stock Check & Accept (Pack)
+  const fetchCustomerOrders = useCallback(async (isPolling = false) => {
+    const token = getToken();
+    if (!token) return;
+    if (!isPolling) setCustomerOrdersLoading(true);
+    try {
+      const res = await fetch(`${API}/pharmacist/orders`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCustomerOrders(data.orders || []);
+      }
+    } catch { /* silent */ }
+    finally { if (!isPolling) setCustomerOrdersLoading(false); }
+  }, []);
+
+  const handleAcceptAndPackOrder = async (orderId) => {
+    const token = getToken();
+    if (!token) return;
+    setPackingOrderId(orderId);
+    try {
+      const res = await fetch(`${API}/pharmacist/orders/${orderId}/accept-pack`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Order packed & sent to Delivery Panel!');
+        await Promise.all([fetchCustomerOrders(true), fetchMedicines()]);
+      } else {
+        toast.error(data.message || 'Failed to accept & pack order');
+      }
+    } catch {
+      toast.error('Network error while packing order');
+    } finally {
+      setPackingOrderId('');
+    }
+  };
+
+  const handleCreatePharmacistMedicine = async (e) => {
+    e.preventDefault();
+    const token = getToken();
+    if (!token) return;
+    setAddingMed(true);
+    try {
+      const fd = new FormData();
+      Object.entries(addMedForm).forEach(([k, v]) => {
+        fd.append(k, String(v));
+      });
+      if (medImageFile) {
+        fd.append('medicine_image', medImageFile);
+      }
+      const res = await fetch(`${API}/medicine/create`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(
+          `Product added to Pharmacy under ${data.data?.added_by_name || pharmacistName || 'Rubina'} (${data.data?.pharmacy_name || 'Shyam Medical'})!`
+        );
+        setShowAddMedModal(false);
+        setMedImageFile(null);
+        setAddMedForm({
+          medicine_name: '',
+          generic_name: '',
+          category: 'Tablet',
+          manufacturer: '',
+          strength: '',
+          unit: 'Strip',
+          price: '',
+          stock_available: '',
+          mfg_date: '',
+          expiry_date: '',
+          description: '',
+          requires_prescription: false,
+        });
+        await fetchMedicines();
+      } else {
+        toast.error(data.message || 'Failed to add product');
+      }
+    } catch {
+      toast.error('Network error adding product');
+    } finally {
+      setAddingMed(false);
+    }
+  };
+
+  // Exchange & Return Pharmacist Management
+  const fetchExchangeReturns = useCallback(async (isPolling = false) => {
+    const token = getToken();
+    if (!token) return;
+    if (!isPolling) setExchangeLoading(true);
+    try {
+      const res = await fetch(`${API}/pharmacist/exchange-returns`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setExchangeOrders(data.orders || []);
+      }
+    } catch { /* silent */ }
+    finally { if (!isPolling) setExchangeLoading(false); }
+  }, []);
+
+  const handleApproveExchangeReturn = async (orderId, itemIndex, medicineId, customerUpi = '') => {
+    const token = getToken();
+    if (!token) return;
+    const key = `app_${orderId}_${itemIndex}`;
+    setErActionKey(key);
+    try {
+      const res = await fetch(`${API}/pharmacist/exchange-return/${orderId}/approve`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          item_index: itemIndex,
+          medicine_id: medicineId,
+          ...(customerUpi ? { customer_upi: customerUpi } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Approved & sent to Delivery Panel!');
+        await Promise.all([fetchExchangeReturns(true), fetchMedicines()]);
+      } else {
+        toast.error(data.message || 'Approval failed');
+      }
+    } catch {
+      toast.error('Network error approving request');
+    } finally {
+      setErActionKey('');
+    }
+  };
+
+  const handleConfirmRejectExchangeReturn = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    const token = getToken();
+    if (!token) return;
+    const { orderId, itemIndex } = rejectTarget;
+    setErActionKey(`rej_${orderId}_${itemIndex}`);
+    try {
+      const res = await fetch(`${API}/pharmacist/exchange-return/${orderId}/reject`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ item_index: itemIndex, reason: rejectReason }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success('Request rejected');
+        setRejectTarget(null);
+        await fetchExchangeReturns(true);
+      } else {
+        toast.error(data.message || 'Failed to reject request');
+      }
+    } catch {
+      toast.error('Network error rejecting request');
+    } finally {
+      setErActionKey('');
+    }
+  };
+
+  const handleRestockReturned = async (orderId, itemIndex) => {
+    const token = getToken();
+    if (!token) return;
+    setErActionKey(`restock_${orderId}_${itemIndex}`);
+    try {
+      const res = await fetch(`${API}/pharmacist/exchange-return/${orderId}/restock`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ item_index: itemIndex }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Restocked into inventory!');
+        await Promise.all([fetchExchangeReturns(true), fetchMedicines()]);
+      } else {
+        toast.error(data.message || 'Restock failed');
+      }
+    } catch {
+      toast.error('Network error restocking medicine');
+    } finally {
+      setErActionKey('');
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
     fetchAppointments();
@@ -741,11 +965,15 @@ const PharmacistDashboard = () => {
     fetchSales();
     fetchActiveDoctors();
     fetchAllPrescriptions();
+    fetchCustomerOrders();
+    fetchExchangeReturns();
 
-    // Live polling every 3 seconds for real-time status updates (Appointments & Stock Requests)
+    // Live polling every 3 seconds for real-time status updates (Appointments, Stock Requests, Customer Orders & Exchange/Returns)
     const intervalId = setInterval(() => {
       fetchAppointments(true);
       fetchMedicineRequests(true);
+      fetchCustomerOrders(true);
+      fetchExchangeReturns(true);
     }, 3000);
 
     const handleResize = () => {
@@ -760,7 +988,7 @@ const PharmacistDashboard = () => {
       clearInterval(intervalId);
       window.removeEventListener('resize', handleResize);
     };
-  }, [fetchProfile, fetchAppointments, fetchMedicines, fetchMedicineRequests, fetchSales, fetchActiveDoctors]);
+  }, [fetchProfile, fetchAppointments, fetchMedicines, fetchMedicineRequests, fetchSales, fetchActiveDoctors, fetchCustomerOrders, fetchExchangeReturns]);
 
   // Refetch active doctors whenever consultation booking modal opens
   useEffect(() => {
@@ -970,7 +1198,14 @@ const PharmacistDashboard = () => {
 
   // Pay for appointment after doctor confirms (Step 3)
   const handlePayAppointment = async (apptId) => {
-    if (!window.confirm('Confirm payment for this appointment?')) return;
+    const confirmed = await confirmAction({
+      title: 'Confirm Payment',
+      message: 'Confirm payment for this appointment?',
+      confirmText: 'Pay Now',
+      cancelText: 'Cancel',
+      variant: 'primary',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`${API}/appointment/pharmacist/${apptId}/pay`, {
         method: 'PUT',
@@ -1819,6 +2054,38 @@ Verification Status: Digitally Verified Medical Record
             {!sidebarCollapsed && <span>Dashboard</span>}
           </button>
 
+          <button className={`pd-nav-item${view === VIEWS.ORDERS ? ' active' : ''}`}
+            onClick={() => setView(VIEWS.ORDERS)}
+            title={sidebarCollapsed ? "Customer Orders" : ""}>
+            <ShoppingCart size={18} />
+            {!sidebarCollapsed && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                Customer Orders
+                {customerOrders.filter((o) => ['paid', 'pending'].includes(o.status)).length > 0 && (
+                  <span style={{ background: '#f59e0b', color: '#fff', fontSize: 11, fontWeight: 800, borderRadius: 9999, padding: '1px 7px' }}>
+                    {customerOrders.filter((o) => ['paid', 'pending'].includes(o.status)).length}
+                  </span>
+                )}
+              </span>
+            )}
+          </button>
+
+          <button className={`pd-nav-item${view === VIEWS.EXCHANGE_RETURNS ? ' active' : ''}`}
+            onClick={() => setView(VIEWS.EXCHANGE_RETURNS)}
+            title={sidebarCollapsed ? "Exchange & Returns" : ""}>
+            <RotateCcw size={18} />
+            {!sidebarCollapsed && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                Exchange &amp; Returns
+                {exchangeOrders.filter((o) => (o.items || []).some((it) => it.exchange_status === 'requested')).length > 0 && (
+                  <span style={{ background: '#ef4444', color: '#fff', fontSize: 11, fontWeight: 800, borderRadius: 9999, padding: '1px 7px' }}>
+                    {exchangeOrders.filter((o) => (o.items || []).some((it) => it.exchange_status === 'requested')).length}
+                  </span>
+                )}
+              </span>
+            )}
+          </button>
+
           <button className={`pd-nav-item${view === VIEWS.APPOINTMENTS ? ' active' : ''}`}
             onClick={() => setView(VIEWS.APPOINTMENTS)}
             title={sidebarCollapsed ? "Doctor Consultations" : ""}>
@@ -1992,6 +2259,421 @@ Verification Status: Digitally Verified Medical Record
               </section>
             </div>
           </>
+        )}
+
+        {/* ==================== CUSTOMER ORDERS (ACCEPT & PACK) VIEW ==================== */}
+        {view === VIEWS.ORDERS && (() => {
+          const awaitingPack = customerOrders.filter((o) => ['paid', 'pending'].includes(o.status));
+          const packedAndBeyond = customerOrders.filter((o) => !['paid', 'pending', 'cancelled'].includes(o.status));
+          const visibleOrders =
+            custOrderFilter === 'pending_pack'
+              ? awaitingPack
+              : custOrderFilter === 'packed_sent'
+              ? packedAndBeyond
+              : customerOrders;
+
+          const statusMeta = {
+            paid: { label: 'New Order (Awaiting Pack)', bg: '#fffbeb', color: '#b45309' },
+            pending: { label: 'New Order (Awaiting Pack)', bg: '#fffbeb', color: '#b45309' },
+            packed: { label: 'Packed (Sent to Delivery)', bg: '#ecfdf5', color: '#047857' },
+            processing: { label: 'Packed', bg: '#ecfdf5', color: '#047857' },
+            shipped: { label: 'Shipped', bg: '#eff6ff', color: '#1d4ed8' },
+            in_transit: { label: 'Proceed Further (In Transit)', bg: '#f5f3ff', color: '#6d28d9' },
+            out_for_delivery: { label: 'Out for Delivery', bg: '#fdf2f8', color: '#be185d' },
+            delivered: { label: 'Delivered ✓', bg: '#dcfce7', color: '#15803d' },
+          };
+
+          return (
+            <section className="pd-section">
+              <div className="pd-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <h2 className="pd-section-title">Customer Medicine Orders &amp; Packing</h2>
+                  <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
+                    Verify medicine stock and click <strong>Accept &amp; Pack</strong> to mark orders Packed and dispatch to the Delivery Panel.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setCustOrderFilter('pending_pack')}
+                    className={custOrderFilter === 'pending_pack' ? 'pd-btn-primary' : 'pd-btn-secondary'}
+                  >
+                    Awaiting Approval ({awaitingPack.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustOrderFilter('packed_sent')}
+                    className={custOrderFilter === 'packed_sent' ? 'pd-btn-primary' : 'pd-btn-secondary'}
+                  >
+                    Packed &amp; Dispatched ({packedAndBeyond.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustOrderFilter('all')}
+                    className={custOrderFilter === 'all' ? 'pd-btn-primary' : 'pd-btn-secondary'}
+                  >
+                    All ({customerOrders.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="pd-section-body">
+                {customerOrdersLoading ? (
+                  <div style={{ textAlign: 'center', color: '#94a3b8', padding: '3rem' }}>
+                    <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', marginBottom: '1rem' }} />
+                    <p>Loading customer medicine orders…</p>
+                  </div>
+                ) : visibleOrders.length === 0 ? (
+                  <div style={{ textAlign: 'center', color: '#94a3b8', padding: '3rem' }}>
+                    <ShoppingCart size={52} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+                    <h3 style={{ color: '#374151', marginBottom: '0.5rem' }}>No customer orders in this list</h3>
+                    <p>New pharmacy orders placed by customers appear here for stock check and packing.</p>
+                  </div>
+                ) : (
+                  <div className="pd-table-wrapper">
+                    <table className="pd-table">
+                      <thead>
+                        <tr>
+                          <th>Order &amp; Date</th>
+                          <th>Customer &amp; Address</th>
+                          <th>Medicines &amp; Stock Check</th>
+                          <th>Payment</th>
+                          <th>Current Status</th>
+                          <th>Pharmacist Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleOrders.map((ord) => {
+                          const canPack = ['paid', 'pending'].includes(ord.status);
+                          const st = statusMeta[ord.status] || { label: ord.status, bg: '#f1f5f9', color: '#475569' };
+                          const custName =
+                            ord.delivery_address?.recipient_name ||
+                            `${ord.user_id?.first_name || ''} ${ord.user_id?.last_name || ''}`.trim() ||
+                            'Customer';
+                          const stockReady = (ord.items || []).every((it) => it.has_enough_stock !== false);
+
+                          return (
+                            <tr key={ord._id}>
+                              <td>
+                                <div style={{ fontWeight: 800, color: '#0d9488' }}>
+                                  #{String(ord._id).slice(-6).toUpperCase()}
+                                </div>
+                                <div style={{ fontSize: 12, color: '#64748b' }}>
+                                  {ord.placed_at ? new Date(ord.placed_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: 700 }}>{custName}</div>
+                                <div style={{ fontSize: 12, color: '#64748b' }}>
+                                  {ord.delivery_address?.phone || ord.user_id?.phone || ''}
+                                </div>
+                                <div style={{ fontSize: 11.5, color: '#64748b', maxWidth: 220 }}>
+                                  {[ord.delivery_address?.street, ord.delivery_address?.city, ord.delivery_address?.zip_code].filter(Boolean).join(', ')}
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                  {(ord.items || []).map((it, idx) => (
+                                    <div key={idx} style={{ fontSize: 12.5 }}>
+                                      <strong>{it.quantity}× {it.medicine_name}</strong>
+                                      {it.current_stock !== null && it.current_stock !== undefined && (
+                                        <span
+                                          style={{
+                                            marginLeft: 6,
+                                            fontSize: 11,
+                                            fontWeight: 700,
+                                            padding: '1px 6px',
+                                            borderRadius: 9999,
+                                            background: it.has_enough_stock ? '#dcfce7' : '#fee2e2',
+                                            color: it.has_enough_stock ? '#15803d' : '#b91c1c',
+                                          }}
+                                        >
+                                          {ord.stock_deducted ? `Reserved ✓ (Left: ${it.current_stock})` : `Stock: ${it.current_stock}`}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: 800, color: '#0f172a' }}>
+                                  ₹{Number(ord.grand_total || 0).toFixed(0)}
+                                </div>
+                                <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                                  {ord.payment_mode || 'UPI'} ({ord.payment_status})
+                                </div>
+                              </td>
+                              <td>
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    padding: '4px 10px',
+                                    borderRadius: 9999,
+                                    fontSize: 11.5,
+                                    fontWeight: 700,
+                                    background: st.bg,
+                                    color: st.color,
+                                  }}
+                                >
+                                  {st.label}
+                                </span>
+                                {ord.tracking?.packed_at && (
+                                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                                    Packed: {new Date(ord.tracking.packed_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                  </div>
+                                )}
+                              </td>
+                              <td>
+                                {canPack ? (
+                                  <button
+                                    type="button"
+                                    disabled={packingOrderId === ord._id || !stockReady}
+                                    onClick={() => handleAcceptAndPackOrder(ord._id)}
+                                    className="pd-btn-primary"
+                                    style={{ opacity: !stockReady ? 0.55 : 1 }}
+                                    title={stockReady ? 'Accept order, deduct stock & mark Packed' : 'Insufficient inventory stock'}
+                                  >
+                                    {packingOrderId === ord._id ? (
+                                      <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Packing...</>
+                                    ) : (
+                                      <><Check size={14} /> Accept &amp; Pack</>
+                                    )}
+                                  </button>
+                                ) : (
+                                  <span style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>
+                                    ✓ Sent to Delivery Panel
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        })()}
+
+        {/* ==================== EXCHANGE & RETURNS VIEW (PHARMACIST STOCK CHECK & APPROVAL) ==================== */}
+        {view === VIEWS.EXCHANGE_RETURNS && (
+          <section className="pd-section">
+            <div className="pd-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <h2 className="pd-section-title">Exchange &amp; Returns Management</h2>
+                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
+                  Check replacement stock &amp; approve requests for Delivery Panel, verify live doorstep QC photos, and restock returned items.
+                </p>
+              </div>
+              <button type="button" onClick={() => fetchExchangeReturns(false)} className="pd-btn-secondary">
+                <RefreshCw size={15} /> Refresh
+              </button>
+            </div>
+
+            <div className="pd-section-body">
+              {exchangeLoading ? (
+                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '3rem' }}>
+                  <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', marginBottom: '1rem' }} />
+                  <p>Loading exchange &amp; return requests…</p>
+                </div>
+              ) : exchangeOrders.length === 0 ? (
+                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '3rem' }}>
+                  <RotateCcw size={52} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+                  <h3 style={{ color: '#374151', marginBottom: '0.5rem' }}>No exchange or return requests yet</h3>
+                  <p>Customer exchange and return requests will appear here for stock verification and approval.</p>
+                </div>
+              ) : (
+                <div className="pd-table-wrapper">
+                  <table className="pd-table">
+                    <thead>
+                      <tr>
+                        <th>Order &amp; Customer</th>
+                        <th>Item, Type &amp; Reason</th>
+                        <th>Stock / Status</th>
+                        <th>Doorstep Proof Photos</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {exchangeOrders.flatMap((ord) =>
+                        (ord.items || [])
+                          .map((it, idx) => ({ it, idx }))
+                          .filter(({ it }) => it.exchange_status && it.exchange_status !== 'none')
+                          .map(({ it, idx }) => {
+                            const isRet = it.exchange_type === 'return';
+                            const custName = ord.delivery_address?.recipient_name ||
+                              `${ord.user_id?.first_name || ''} ${ord.user_id?.last_name || ''}`.trim() || 'Customer';
+                            const upiKey = `${ord._id}_${idx}`;
+                            const upiVal = pharmUpiInputs[upiKey] ?? it.exchange_customer_upi ?? '';
+                            const hasPickupPhoto = Boolean(it.exchange_pickup_photo) || it.exchange_stage === 'pickup_photo_sent';
+                            // Exchange: approve New Medicine after pickup image arrives; Return: approve UPI Refund after photos
+                            const canApproveExchange = !isRet && it.exchange_status === 'requested' && hasPickupPhoto;
+                            const canApproveReturnUpi = isRet && !['completed', 'rejected'].includes(it.exchange_status);
+                            const canApprove = canApproveExchange || canApproveReturnUpi;
+                            const canRestock =
+                              !it.exchange_restocked &&
+                              ['pickup_photo_sent', 'new_medicine_approved', 'pickup_completed', 'return_picked_up', 'upi_refund_initiated', 'exchange_delivered', 'completed'].includes(it.exchange_stage);
+                            const stageTextMap = {
+                              requested: isRet
+                                ? 'Return Requested — Awaiting Delivery Pickup Photo'
+                                : 'Exchange Requested — Awaiting Pickup Photo from Delivery Partner',
+                              pickup_photo_sent: 'Pickup Photo Received! Approve New Medicine',
+                              approved_by_pharmacist: 'Approved by Pharmacist',
+                              new_medicine_approved: 'New Medicine Approved ✓ (Delivery Partner Delivering)',
+                              rejected_by_pharmacist: `Rejected: ${it.exchange_rejection_reason || ''}`,
+                              pickup_completed: 'Old Item Picked Up',
+                              exchange_delivered: 'New Replacement Medicine Delivered ✓',
+                              return_picked_up: 'Return Picked Up & Photo Received! Approve UPI Refund',
+                              upi_refund_initiated: `UPI Refunded ₹${Number(it.exchange_refund_amount || it.subtotal || 0).toFixed(0)} ✓`,
+                              completed: 'Completed ✓',
+                            };
+                            return (
+                              <tr key={`${ord._id}_${idx}`}>
+                                <td>
+                                  <div style={{ fontWeight: 800, color: '#0d9488' }}>
+                                    #{String(ord._id).slice(-6).toUpperCase()}
+                                  </div>
+                                  <div style={{ fontWeight: 700, fontSize: 13 }}>{custName}</div>
+                                  <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                                    {ord.delivery_address?.phone || ord.user_id?.phone || ''}
+                                  </div>
+                                </td>
+                                <td>
+                                  <span
+                                    style={{
+                                      display: 'inline-block', padding: '2px 8px', borderRadius: 9999,
+                                      fontSize: 11, fontWeight: 800,
+                                      background: isRet ? '#fef3c7' : '#e0f2fe',
+                                      color: isRet ? '#b45309' : '#0369a1', marginBottom: 4,
+                                    }}
+                                  >
+                                    {isRet ? 'RETURN • UPI REFUND' : 'EXCHANGE'}
+                                  </span>
+                                  <div style={{ fontWeight: 700 }}>{it.medicine_name} (×{it.quantity})</div>
+                                  <div style={{ fontSize: 12, color: '#64748b' }}>{it.exchange_reason || '—'}</div>
+                                  {isRet && !['completed', 'rejected'].includes(it.exchange_status) && (
+                                    <div style={{ marginTop: 5 }}>
+                                      <input
+                                        type="text"
+                                        placeholder="Confirm customer UPI ID"
+                                        value={upiVal}
+                                        onChange={(e) => setPharmUpiInputs((p) => ({ ...p, [upiKey]: e.target.value }))}
+                                        style={{ width: '100%', padding: '4px 7px', fontSize: 11.5, borderRadius: 6, border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+                                      />
+                                    </div>
+                                  )}
+                                  {isRet && it.exchange_customer_upi && ['completed'].includes(it.exchange_status) && (
+                                    <div style={{ fontSize: 11.5, color: '#0f766e', fontWeight: 600, marginTop: 2 }}>
+                                      UPI: {it.exchange_customer_upi} (₹{Number(it.subtotal || 0).toFixed(0)})
+                                    </div>
+                                  )}
+                                </td>
+                                <td>
+                                  <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>
+                                    {stageTextMap[it.exchange_stage] || it.exchange_status}
+                                  </div>
+                                  {!isRet && it.current_stock !== null && it.current_stock !== undefined && (
+                                    <span
+                                      style={{
+                                        display: 'inline-block', marginTop: 4, fontSize: 11, fontWeight: 700,
+                                        padding: '2px 7px', borderRadius: 9999,
+                                        background: it.has_enough_stock ? '#dcfce7' : '#fee2e2',
+                                        color: it.has_enough_stock ? '#15803d' : '#b91c1c',
+                                      }}
+                                    >
+                                      {it.exchange_stock_reserved ? `Replacement Reserved ✓ (Left: ${it.current_stock})` : `Stock: ${it.current_stock}`}
+                                    </span>
+                                  )}
+                                </td>
+                                <td>
+                                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                                    {it.exchange_user_photo ? (
+                                      <a href={it.exchange_user_photo} target="_blank" rel="noreferrer" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#b45309' }}>
+                                        <img src={it.exchange_user_photo} alt="User Condition" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 8, border: '1px solid #cbd5e1', display: 'block', marginBottom: 2 }} />
+                                        User Pic
+                                      </a>
+                                    ) : null}
+                                    {it.exchange_pickup_photo ? (
+                                      <a href={it.exchange_pickup_photo} target="_blank" rel="noreferrer" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#0d9488' }}>
+                                        <img src={it.exchange_pickup_photo} alt="Pickup QC" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 8, border: '1px solid #cbd5e1', display: 'block', marginBottom: 2 }} />
+                                        Pickup Pic
+                                      </a>
+                                    ) : null}
+                                    {it.exchange_delivered_photo ? (
+                                      <a href={it.exchange_delivered_photo} target="_blank" rel="noreferrer" style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#0284c7' }}>
+                                        <img src={it.exchange_delivered_photo} alt="Handover Proof" style={{ width: 52, height: 52, objectFit: 'cover', borderRadius: 8, border: '1px solid #cbd5e1', display: 'block', marginBottom: 2 }} />
+                                        Delivered Pic
+                                      </a>
+                                    ) : null}
+                                    {!it.exchange_user_photo && !it.exchange_pickup_photo && !it.exchange_delivered_photo && (
+                                      <span style={{ fontSize: 12, color: '#94a3b8' }}>Awaiting photo</span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                    {canApprove && (
+                                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                        <button
+                                          type="button"
+                                          disabled={erActionKey === `app_${ord._id}_${idx}` || (!isRet && !it.has_enough_stock)}
+                                          onClick={() => handleApproveExchangeReturn(ord._id, idx, it.medicine_id, upiVal)}
+                                          className="pd-btn-primary"
+                                          style={{ padding: '6px 10px', fontSize: 12, opacity: !isRet && !it.has_enough_stock ? 0.55 : 1 }}
+                                        >
+                                          <Check size={13} /> {isRet ? `Approve UPI Refund ₹${Number(it.subtotal || 0).toFixed(0)}` : 'Approve New Medicine'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setRejectTarget({ orderId: ord._id, itemIndex: idx, medicineName: it.medicine_name });
+                                            setRejectReason('Product opened / seal broken');
+                                          }}
+                                          style={{ padding: '6px 10px', fontSize: 12, fontWeight: 700, borderRadius: 8, border: '1px solid #fca5a5', background: '#fee2e2', color: '#dc2626', cursor: 'pointer' }}
+                                        >
+                                          Reject
+                                        </button>
+                                      </div>
+                                    )}
+                                    {!isRet && it.exchange_status === 'requested' && !hasPickupPhoto && (
+                                      <span style={{ fontSize: 11.5, fontWeight: 600, color: '#d97706' }}>
+                                        Waiting for Delivery Partner pickup photo...
+                                      </span>
+                                    )}
+                                    {canRestock && (
+                                      <button
+                                        type="button"
+                                        disabled={erActionKey === `restock_${ord._id}_${idx}`}
+                                        onClick={() => handleRestockReturned(ord._id, idx)}
+                                        style={{ padding: '6px 10px', fontSize: 11.5, fontWeight: 700, borderRadius: 8, border: '1px solid #99f6e4', background: '#f0fdfa', color: '#0d9488', cursor: 'pointer' }}
+                                      >
+                                        + Restock Returned (+{it.quantity})
+                                      </button>
+                                    )}
+                                    {it.exchange_restocked && (
+                                      <span style={{ fontSize: 11.5, fontWeight: 700, color: '#059669' }}>
+                                        ✓ Restocked to Inventory
+                                      </span>
+                                    )}
+                                    {!canApprove && !canRestock && !it.exchange_restocked && (
+                                      <span style={{ fontSize: 11.5, color: '#64748b' }}>
+                                        {it.exchange_status === 'approved' ? 'With Delivery Partner' : it.exchange_status === 'completed' ? 'Closed ✓' : '—'}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
         {/* ==================== APPOINTMENTS VIEW ==================== */}
@@ -2821,7 +3503,7 @@ Verification Status: Digitally Verified Medical Record
                 <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>Active medicines available in system</p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <div style={{ position: 'relative' }}>
                   <Search size={16} style={{ position: 'absolute', left: 12, top: 10, color: '#94a3b8' }} />
                   <input
@@ -2829,9 +3511,13 @@ Verification Status: Digitally Verified Medical Record
                     placeholder="Search medicine, category..."
                     value={medSearch}
                     onChange={e => setMedSearch(e.target.value)}
-                    style={{ padding: '8px 12px 8px 36px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13, outline: 'none', width: 240 }}
+                    style={{ padding: '8px 12px 8px 36px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13, outline: 'none', width: 220 }}
                   />
                 </div>
+
+                <button onClick={() => setShowAddMedModal(true)} className="pd-btn-primary" style={{ padding: '8px 14px', fontSize: 13 }}>
+                  <Plus size={15} /> Add Product to Pharmacy
+                </button>
 
                 <button onClick={fetchMedicines} className="pd-btn-secondary" style={{ padding: '8px 12px', fontSize: 13 }}>
                   <RefreshCw size={14} /> Refresh
@@ -2857,7 +3543,7 @@ Verification Status: Digitally Verified Medical Record
                       <tr>
                         <th>Medicine</th>
                         <th>Category</th>
-                        <th>Manufacturer</th>
+                        <th>Supplier / Pharmacist</th>
                         <th>Price</th>
                         <th>Stock Status</th>
                         <th>Prescription</th>
@@ -2886,7 +3572,17 @@ Verification Status: Digitally Verified Medical Record
                               </div>
                             </td>
                             <td><span className="pd-tag">{m.category}</span></td>
-                            <td>{m.manufacturer || '—'}</td>
+                            <td>
+                              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                                {m.added_by_name || 'Rubina Mandal'}
+                              </div>
+                              <div style={{ fontSize: 11, color: '#0d9488', fontWeight: 600 }}>
+                                {m.pharmacy_name || 'Shyam Medical'} • {m.added_by_email || 'rubina@gmail.com'}
+                              </div>
+                              {m.manufacturer && (
+                                <div style={{ fontSize: 11, color: '#64748b' }}>Mfr: {m.manufacturer}</div>
+                              )}
+                            </td>
                             <td style={{ fontWeight: 700, color: '#059669' }}>₹{m.price}</td>
                             <td>
                               {isOut ? (
@@ -5212,6 +5908,140 @@ Verification Status: Digitally Verified Medical Record
           </div>
         );
       })()}
+
+      {/* Add Medicine Product Modal (adds directly to Pharmacy under logged-in Pharmacist / Rubina) */}
+      {showAddMedModal && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)',
+            backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center',
+            justifyContent: 'center', zIndex: 3000, padding: 16
+          }}
+          onClick={() => setShowAddMedModal(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff', borderRadius: 16, width: '100%', maxWidth: 640,
+              maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 48px rgba(15,23,42,0.22)',
+              border: '1px solid #e2e8f0'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ padding: '18px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f0fdfa' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#0f172a' }}>Add Medicine Product to Pharmacy</h3>
+                <p style={{ margin: '3px 0 0', fontSize: 12, color: '#0f766e', fontWeight: 600 }}>
+                  Adding as: {pharmacistProfile ? `${pharmacistProfile.first_name} ${pharmacistProfile.last_name} (${pharmacistProfile.email}) • ${pharmacistProfile.pharmacy_name}` : 'Rubina Mandal (rubina@gmail.com)'}
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowAddMedModal(false)} style={{ border: '1px solid #cbd5e1', background: '#fff', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePharmacistMedicine} style={{ padding: 24, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Medicine Name *</label>
+                <input required type="text" value={addMedForm.medicine_name} onChange={(e) => setAddMedForm({ ...addMedForm, medicine_name: e.target.value })} placeholder="e.g. Dolo 650" style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Generic Name</label>
+                <input type="text" value={addMedForm.generic_name} onChange={(e) => setAddMedForm({ ...addMedForm, generic_name: e.target.value })} placeholder="e.g. Paracetamol" style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Category *</label>
+                <select required value={addMedForm.category} onChange={(e) => setAddMedForm({ ...addMedForm, category: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }}>
+                  {['Tablet', 'Capsule', 'Syrup', 'Injection', 'Cream', 'Drops', 'Powder', 'Other'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Manufacturer *</label>
+                <input required type="text" value={addMedForm.manufacturer} onChange={(e) => setAddMedForm({ ...addMedForm, manufacturer: e.target.value })} placeholder="e.g. Micro Labs" style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Strength *</label>
+                <input required type="text" value={addMedForm.strength} onChange={(e) => setAddMedForm({ ...addMedForm, strength: e.target.value })} placeholder="e.g. 650mg" style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Unit *</label>
+                <select required value={addMedForm.unit} onChange={(e) => setAddMedForm({ ...addMedForm, unit: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }}>
+                  {['Strip', 'Bottle', 'Ampoule', 'Vial', 'Tin', 'Box', 'Tube', 'Piece', 'Packet'].map((u) => (
+                    <option key={u} value={u}>{u}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Price (₹) *</label>
+                <input required type="number" min="1" step="0.01" value={addMedForm.price} onChange={(e) => setAddMedForm({ ...addMedForm, price: e.target.value })} placeholder="e.g. 32" style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Stock Available *</label>
+                <input required type="number" min="0" value={addMedForm.stock_available} onChange={(e) => setAddMedForm({ ...addMedForm, stock_available: e.target.value })} placeholder="e.g. 100" style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Mfg Date *</label>
+                <input required type="date" value={addMedForm.mfg_date} onChange={(e) => setAddMedForm({ ...addMedForm, mfg_date: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Expiry Date *</label>
+                <input required type="date" value={addMedForm.expiry_date} onChange={(e) => setAddMedForm({ ...addMedForm, expiry_date: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Product Image (optional)</label>
+                <input type="file" accept="image/*" onChange={(e) => setMedImageFile(e.target.files?.[0] || null)} style={{ fontSize: 12.5 }} />
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Description</label>
+                <textarea rows={2} value={addMedForm.description} onChange={(e) => setAddMedForm({ ...addMedForm, description: e.target.value })} placeholder="Usage details..." style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', boxSizing: 'border-box' }} />
+              </div>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input id="rx-req" type="checkbox" checked={addMedForm.requires_prescription} onChange={(e) => setAddMedForm({ ...addMedForm, requires_prescription: e.target.checked })} />
+                <label htmlFor="rx-req" style={{ fontSize: 13, fontWeight: 600 }}>Requires Prescription (Rx)</label>
+              </div>
+              <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
+                <button type="button" className="pd-btn-secondary" onClick={() => setShowAddMedModal(false)}>Cancel</button>
+                <button type="submit" className="pd-btn-primary" disabled={addingMed}>
+                  {addingMed ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Adding...</> : <><Plus size={14} /> Add Product</>}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Exchange / Return Modal */}
+      {rejectTarget && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: 16 }}
+          onClick={() => setRejectTarget(null)}
+        >
+          <div style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 420, padding: 22, boxShadow: '0 24px 48px rgba(15,23,42,0.22)' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 800, color: '#dc2626' }}>Reject Exchange / Return</h3>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#475569' }}>
+              Select reason for rejecting <strong>{rejectTarget.medicineName}</strong>:
+            </p>
+            <form onSubmit={handleConfirmRejectExchangeReturn}>
+              <select
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: 8, border: '1.5px solid #cbd5e1', fontSize: 13 }}
+              >
+                <option value="Product opened / seal broken">Product opened / seal broken</option>
+                <option value="Outside 7-day return/exchange window">Outside 7-day return/exchange window</option>
+                <option value="Insufficient replacement stock">Insufficient replacement stock</option>
+                <option value="Item damaged due to customer misuse">Item damaged due to customer misuse</option>
+                <option value="Non-returnable medicine category (cold-chain/Rx)">Non-returnable medicine category (cold-chain/Rx)</option>
+              </select>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+                <button type="button" className="pd-btn-secondary" onClick={() => setRejectTarget(null)}>Cancel</button>
+                <button type="submit" style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>Confirm Reject</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Doctor Location Map Modal */}
       <DoctorLocationMapModal

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Star, Users, Loader2, Search, X, Heart } from 'lucide-react';
+import { Clock, Star, Users, Loader2, Search, X, Heart, LayoutGrid, Stethoscope } from 'lucide-react';
 import toast from 'react-hot-toast';
 import RoleSelectionModal from '../components/RoleSelectionModal';
 import BookAppointmentModal from '../components/BookAppointmentModal';
@@ -8,6 +8,7 @@ import SignupModal from '../components/SignupModal';
 import ProfileDropdown from '../components/ProfileDropdown';
 import UserSidebar from '../components/UserSidebar';
 import Footer from '../components/Footer';
+import MobileNavMenu from '../components/MobileNavMenu';
 import './DoctorsPage.css';
 
 import API_BASE_URL from '../config/api';
@@ -206,7 +207,7 @@ const DoctorsPage = () => {
             <Link to="/about" className="nav-link">About</Link>
             <Link to="/doctors" className="nav-link active">Doctor</Link>
             <Link to="/pharmacy" className="nav-link">Pharmacy</Link>
-            <a href="#contact" className="nav-link">Contact</a>
+            <Link to="/contact" className="nav-link">Contact</Link>
           </div>
           <div className="nav-actions">
             <button className="btn-outline" onClick={() => setIsSignupModalOpen(true)}>
@@ -215,6 +216,10 @@ const DoctorsPage = () => {
             <button className="btn-primary-nav" onClick={() => setIsRoleModalOpen(true)}>
               Login
             </button>
+            <MobileNavMenu
+              onOpenLogin={() => setIsRoleModalOpen(true)}
+              onOpenSignup={() => setIsSignupModalOpen(true)}
+            />
           </div>
         </nav>
       )}
@@ -265,30 +270,38 @@ const DoctorsPage = () => {
           {/* Left Sidebar: Specializations */}
           <aside className="dp-sidebar">
             <ul className="dp-specialty-list">
-              <li 
+              <li
                 className={`dp-specialty-item ${selectedSpecialty === '' && !showWishlistOnly ? 'active' : ''}`}
                 onClick={() => {
                   setSelectedSpecialty('');
                   setShowWishlistOnly(false);
                 }}
               >
-                All Specializations
+                <span className="dp-rail-icon">
+                  <LayoutGrid size={17} />
+                </span>
+                <span className="dp-rail-label dp-label-desktop">All Specializations</span>
+                <span className="dp-rail-label dp-label-mobile">All</span>
               </li>
               {specializations.map((spec, idx) => (
-                <li 
-                  key={idx} 
+                <li
+                  key={idx}
                   className={`dp-specialty-item ${selectedSpecialty === spec && !showWishlistOnly ? 'active' : ''}`}
                   onClick={() => {
                     setSelectedSpecialty(spec);
                     setShowWishlistOnly(false);
                   }}
+                  title={spec}
                 >
-                  {spec}
+                  <span className="dp-rail-icon">
+                    <Stethoscope size={17} />
+                  </span>
+                  <span className="dp-rail-label">{spec}</span>
                 </li>
               ))}
 
               {token && (
-                <li 
+                <li
                   className={`dp-specialty-item dp-specialty-item-wishlist ${showWishlistOnly ? 'active' : ''}`}
                   onClick={() => {
                     setShowWishlistOnly(!showWishlistOnly);
@@ -296,9 +309,13 @@ const DoctorsPage = () => {
                   }}
                   title="Filter to only wishlisted doctors"
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="dp-rail-icon wishlist">
+                    <Heart size={16} fill="#e11d48" color="#e11d48" />
+                  </span>
+                  <span className="dp-desktop-wishlist-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Heart size={16} fill="#e11d48" color="#e11d48" /> My Wishlist
                   </span>
+                  <span className="dp-rail-label dp-label-mobile">Wishlist</span>
                   <span className="dp-wishlist-count-pill">{wishlistDoctorCount}</span>
                 </li>
               )}

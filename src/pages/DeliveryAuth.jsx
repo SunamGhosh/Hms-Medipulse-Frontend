@@ -1,93 +1,76 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import toast, { Toaster } from 'react-hot-toast';
 import {
-  Mail, Lock, User, Phone, Truck, ArrowRight, Eye, EyeOff,
-  ArrowLeft, ShieldCheck, Zap, Clock, AlertCircle
+  Mail,
+  Lock,
+  Truck,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  ShieldCheck,
+  Zap,
+  Clock,
+  AlertCircle,
 } from 'lucide-react';
 import Header from '../components/Header';
 import API_BASE_URL from '../config/api';
 import './DeliveryAuth.css';
 
 const DeliveryAuth = () => {
-  const [isLogin, setIsLogin] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [authNotice, setAuthNotice] = useState(null); // { type: 'pending' | 'error', text: string }
+  const [email, setEmail] = useState(location.state?.registeredEmail || '');
+  const [password, setPassword] = useState('');
+  const [authNotice, setAuthNotice] = useState(() =>
+    location.state?.pendingNotice
+      ? { type: 'pending', text: location.state.pendingNotice }
+      : null
+  );
 
-  const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
-    email: '',
-    password: '',
-    phone: '',
-    vehicle_number: ''
-  });
-
-  const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    if (authNotice) setAuthNotice(null);
-  };
+  useEffect(() => {
+    if (location.state?.pendingNotice) {
+      setAuthNotice({ type: 'pending', text: location.state.pendingNotice });
+    }
+    if (location.state?.registeredEmail) {
+      setEmail(location.state.registeredEmail);
+    }
+  }, [location.state]);
 
   const handleFillDemo = () => {
-    setIsLogin(true);
     setAuthNotice(null);
-    setFormData(prev => ({
-      ...prev,
-      email: 'driver1@medipulse.com',
-      password: 'password123'
-    }));
+    setEmail('driver1@medipulse.com');
+    setPassword('password123');
     toast.success('Driver credentials loaded!');
   };
 
-  const handleSubmit = async (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setAuthNotice(null);
 
     try {
-      const endpoint = isLogin ? '/delivery/login' : '/delivery/register';
-      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      const response = await fetch(`${API_BASE_URL}/delivery/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({ email, password }),
       });
-
       const data = await response.json();
-
-      if (data.success) {
-        if (!isLogin || data.pendingApproval || !data.token) {
-          const msg = data.message || 'Registration request submitted! Please wait for Admin approval before logging in.';
-          toast.success(msg);
-          setAuthNotice({ type: 'pending', text: msg });
-          setIsLogin(true);
-          setFormData(prev => ({
-            ...prev,
-            first_name: '',
-            last_name: '',
-            phone: '',
-            vehicle_number: '',
-            password: ''
-          }));
-          return;
-        }
-
+      if (data.success && data.token) {
         toast.success(data.message || 'Login successful!');
         localStorage.setItem('deliveryToken', data.token);
         localStorage.setItem('deliveryBoy', JSON.stringify(data.deliveryBoy));
-        setTimeout(() => navigate('/delivery-dashboard'), 900);
+        setTimeout(() => navigate('/delivery-dashboard'), 700);
       } else {
         const msg = data.message || 'Authentication failed';
         toast.error(msg);
-        if (response.status === 403 || data.approval_status) {
-          setAuthNotice({
-            type: data.approval_status === 'pending' ? 'pending' : 'error',
-            text: msg
-          });
-        } else {
-          setAuthNotice({ type: 'error', text: msg });
-        }
+        setAuthNotice({
+          type: data.approval_status === 'pending' ? 'pending' : 'error',
+          text: msg,
+        });
       }
     } catch {
       toast.error('Network error. Please make sure the backend is running.');
@@ -101,13 +84,11 @@ const DeliveryAuth = () => {
       <Header />
       <Toaster position="top-center" containerStyle={{ top: 92 }} />
 
-      {/* Animated MediPulse background shapes */}
-      <div className="delivery-bg-shape delivery-shape-1"></div>
-      <div className="delivery-bg-shape delivery-shape-2"></div>
-      <div className="delivery-bg-shape delivery-shape-3"></div>
+      <div className="delivery-bg-shape delivery-shape-1" />
+      <div className="delivery-bg-shape delivery-shape-2" />
+      <div className="delivery-bg-shape delivery-shape-3" />
 
       <div className="delivery-auth-card">
-        {/* Top Back Navigation & Badge */}
         <div className="delivery-back-row">
           <Link to="/" className="delivery-back-pill">
             <ArrowLeft size={15} />
@@ -118,38 +99,28 @@ const DeliveryAuth = () => {
           </span>
         </div>
 
-        {/* Brand Header */}
         <div className="delivery-header">
           <div className="delivery-logo-squircle">
-            <Truck size={32} strokeWidth={2.2} />
+            <Truck size={30} strokeWidth={2.2} />
           </div>
-          <h2>{isLogin ? 'Delivery Partner' : 'Join Our Fleet'}</h2>
-          <p>
-            {isLogin
-              ? 'Sign in to access your assigned orders, routes & OTPs'
-              : 'Submit your details for Admin approval to become a partner'}
-          </p>
+          <h2>Delivery Partner</h2>
+          <p>Sign in to access your assigned orders, routes &amp; OTPs</p>
         </div>
 
-        {/* Mode Switcher Tabs */}
+        {/* Mode Switcher Tabs: Register jumps directly to dedicated Landscape Registration Page */}
         <div className="delivery-mode-tabs">
-          <button
-            type="button"
-            className={`delivery-tab ${isLogin ? 'active' : ''}`}
-            onClick={() => { setIsLogin(true); setAuthNotice(null); }}
-          >
+          <button type="button" className="delivery-tab active">
             Sign In
           </button>
           <button
             type="button"
-            className={`delivery-tab ${!isLogin ? 'active' : ''}`}
-            onClick={() => { setIsLogin(false); setAuthNotice(null); }}
+            className="delivery-tab"
+            onClick={() => navigate('/delivery-register')}
           >
             Register Partner
           </button>
         </div>
 
-        {/* Approval / Error Banner */}
         {authNotice && (
           <div className={`delivery-notice-banner delivery-notice-${authNotice.type}`} role="alert">
             {authNotice.type === 'pending' ? <Clock size={17} /> : <AlertCircle size={17} />}
@@ -157,137 +128,80 @@ const DeliveryAuth = () => {
           </div>
         )}
 
-        {/* Auth Form */}
-        <form onSubmit={handleSubmit} className="delivery-form">
-          {!isLogin && (
-            <div className="delivery-name-row">
-              <div className="delivery-form-group">
-                <input
-                  type="text"
-                  name="first_name"
-                  placeholder="First Name"
-                  value={formData.first_name}
-                  required
-                  onChange={handleInputChange}
-                />
-                <User className="delivery-input-icon" size={18} />
-              </div>
-              <div className="delivery-form-group">
-                <input
-                  type="text"
-                  name="last_name"
-                  placeholder="Last Name"
-                  value={formData.last_name}
-                  required
-                  onChange={handleInputChange}
-                />
-                <User className="delivery-input-icon" size={18} />
-              </div>
-            </div>
-          )}
-
+        <form onSubmit={handleLoginSubmit} className="delivery-form">
           <div className="delivery-form-group">
             <input
               type="email"
               name="email"
               placeholder="Partner Email Address"
-              value={formData.email}
+              value={email}
               required
-              onChange={handleInputChange}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (authNotice) setAuthNotice(null);
+              }}
             />
             <Mail className="delivery-input-icon" size={18} />
           </div>
-
-          {!isLogin && (
-            <>
-              <div className="delivery-form-group">
-                <input
-                  type="tel"
-                  name="phone"
-                  placeholder="Mobile Number"
-                  value={formData.phone}
-                  required
-                  onChange={handleInputChange}
-                />
-                <Phone className="delivery-input-icon" size={18} />
-              </div>
-              <div className="delivery-form-group">
-                <input
-                  type="text"
-                  name="vehicle_number"
-                  placeholder="Vehicle Number (e.g. DL 01 AB 1234)"
-                  value={formData.vehicle_number}
-                  required
-                  onChange={handleInputChange}
-                />
-                <Truck className="delivery-input-icon" size={18} />
-              </div>
-            </>
-          )}
 
           <div className="delivery-form-group">
             <input
               type={showPassword ? 'text' : 'password'}
               name="password"
               placeholder="Password"
-              value={formData.password}
+              value={password}
               required
-              onChange={handleInputChange}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (authNotice) setAuthNotice(null);
+              }}
             />
             <Lock className="delivery-input-icon" size={18} />
             <button
               type="button"
               className="delivery-eye-btn"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label="Toggle password visibility"
-              tabIndex={-1}
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
 
           <button type="submit" className="delivery-submit-btn" disabled={loading}>
-            {loading ? 'Processing...' : (isLogin ? 'Sign In to Fleet' : 'Submit Registration Request')}
+            {loading ? 'Signing in...' : 'Sign In to Fleet'}
             {!loading && <ArrowRight size={18} />}
           </button>
         </form>
 
-        {/* Single-line Demo Credentials */}
-        {isLogin && (
-          <div className="delivery-demo-oneline">
-            <span className="demo-oneline-badge">Demo</span>
-            <div className="demo-oneline-text">
-              <code>driver1@medipulse.com</code> &bull; <code>password123</code>
-            </div>
-            <button
-              type="button"
-              className="demo-oneline-btn"
-              onClick={handleFillDemo}
-              title="Click to fill credentials"
-            >
-              Auto-Fill
-            </button>
+        <div className="delivery-demo-oneline">
+          <span className="demo-oneline-badge">Demo</span>
+          <div className="demo-oneline-text">
+            <code>driver1@medipulse.com</code> &bull; <code>password123</code>
           </div>
-        )}
+          <button
+            type="button"
+            className="demo-oneline-btn"
+            onClick={handleFillDemo}
+            title="Click to fill credentials"
+          >
+            Auto-Fill
+          </button>
+        </div>
 
-        {/* Footer Badges & Toggle */}
         <div className="delivery-footer">
           <div className="delivery-trust-row">
-            <span><ShieldCheck size={14} color="#0d9488" /> SSL Secured</span>
-            <span><Truck size={14} color="#0d9488" /> Real-time GPS</span>
+            <span><ShieldCheck size={14} color="#0d9488" /> Aadhaar &amp; 18+ Verified</span>
+            <span><Truck size={14} color="#0d9488" /> DP After Approval</span>
           </div>
           <p className="delivery-toggle-text">
-            {isLogin ? 'Need to register a vehicle?' : 'Already an approved partner?'}{' '}
+            New partner?{' '}
             <button
               type="button"
-              onClick={() => {
-                setIsLogin(!isLogin);
-                setShowPassword(false);
-                setAuthNotice(null);
-              }}
+              onClick={() => navigate('/delivery-register')}
               className="delivery-toggle-link"
             >
-              {isLogin ? 'Register Here →' : 'Sign In Here →'}
+              Open Registration Page →
             </button>
           </p>
         </div>

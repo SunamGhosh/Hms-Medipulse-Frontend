@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
 import MapPickerModal from '../components/MapPickerModal';
 import { CheckoutCouponCard } from '../components/WelcomeCouponCard';
+import { confirmAction } from '../components/ConfirmModal';
 import API_BASE_URL from '../config/api';
 import './Cart.css';
 
@@ -180,7 +181,13 @@ const Cart = () => {
 
   const handleDeleteAddress = async (addressId, e) => {
     if (e) e.stopPropagation();
-    if (!confirm('Are you sure you want to delete this address?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Address',
+      message: 'Are you sure you want to delete this saved address?',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`${API_BASE_URL}/user/addresses/${addressId}`, {
         method: 'DELETE',

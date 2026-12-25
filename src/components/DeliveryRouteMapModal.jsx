@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { X, Navigation, MapPin, Phone, Clock, Truck, ShieldCheck, User } from 'lucide-react';
+import { X, Navigation, MapPin, Phone, Package, Truck, ShieldCheck, User } from 'lucide-react';
 import './DeliveryRouteMapModal.css';
 
 // Fix default leaflet marker icon issue in Vite/Webpack
@@ -176,10 +176,10 @@ const DeliveryRouteMapModal = ({ order, onClose }) => {
         {/* Info Stats Bar */}
         <div className="drm-stats-bar">
           <div className="drm-stat-item">
-            <Clock size={16} color="#0d9488" />
+            <Package size={16} color="#0d9488" />
             <div>
-              <span className="drm-stat-label">Estimated Time</span>
-              <strong className="drm-stat-val">~{order.estimated_delivery_minutes || 25} Mins</strong>
+              <span className="drm-stat-label">Channel Status</span>
+              <strong className="drm-stat-val">{(order.status || 'assigned').replace(/_/g, ' ').toUpperCase()}</strong>
             </div>
           </div>
           <div className="drm-stat-divider"></div>

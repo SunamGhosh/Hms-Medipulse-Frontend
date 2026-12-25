@@ -76,6 +76,20 @@
   position: relative;
 }
 
+.dp-rail-icon,
+.dp-label-mobile {
+  display: none;
+}
+
+.dp-rail-icon.wishlist {
+  background: #ffe4e6;
+}
+
+.dp-specialty-item.active .dp-rail-icon {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
 .dp-specialty-item:hover {
   background-color: var(--accent-color);
   color: var(--primary-color);
@@ -230,33 +244,140 @@
   font-weight: 500;
 }
 
-/* Responsive */
+/* Responsive: Meesho-style slim vertical specialization rail + scrollable grid */
 @media (max-width: 900px) {
+  .dp-content-wrapper {
+    padding: 20px 12px 48px;
+  }
+
   .dp-main-layout {
-    flex-direction: column;
-  }
-  
-  .dp-sidebar {
-    width: 100%;
-    flex: none;
-    position: static;
-  }
-  
-  .dp-specialty-list {
     flex-direction: row;
-    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
   }
-  
-  .dp-specialty-item {
-    flex: 1 1 auto;
+
+  .dp-sidebar {
+    flex: 0 0 92px;
+    width: 92px;
+    padding: 8px 4px;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 102px);
+    overflow-y: auto;
+    border-radius: 14px;
+    scrollbar-width: thin;
+  }
+
+  .dp-container.with-user-sidebar .dp-sidebar {
+    top: 16px;
+    max-height: calc(100vh - 32px);
+  }
+
+  .dp-specialty-list {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .dp-specialty-item,
+  .dp-specialty-item-wishlist {
+    display: flex;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
     text-align: center;
-    border-left: none;
-    border-bottom: 2px solid transparent;
+    gap: 5px;
+    padding: 9px 6px !important;
+    border-radius: 10px;
+    border-left: 3px solid transparent;
+    border-top: none !important;
+    margin-top: 0 !important;
   }
-  
-  .dp-specialty-item.active {
-    border-left: none;
-    border-bottom: 2px solid var(--primary-color);
+
+  .dp-specialty-item.active,
+  .dp-specialty-item-wishlist.active {
+    border-left: 3px solid var(--primary-color) !important;
+    border-bottom: none;
+  }
+
+  .dp-label-desktop,
+  .dp-desktop-wishlist-label {
+    display: none !important;
+  }
+
+  .dp-label-mobile {
+    display: block;
+  }
+
+  .dp-rail-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #0d9488;
+    flex-shrink: 0;
+  }
+
+  .dp-rail-label {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .dp-wishlist-count-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .dp-doctors-grid {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 10px;
+  }
+
+  .dp-doctor-image-wrapper {
+    height: 130px;
+  }
+
+  .dp-doctor-info {
+    padding: 10px;
+  }
+
+  .dp-specialty-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+  }
+
+  .dp-doctor-name {
+    font-size: 0.92rem;
+    margin: 4px 0 2px;
+  }
+
+  .dp-doctor-credentials {
+    font-size: 0.75rem;
+    margin-bottom: 8px;
+  }
+
+  .dp-doctor-stats {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .dp-stat {
+    font-size: 0.72rem;
+  }
+
+  .dp-book-btn {
+    padding: 8px 10px;
+    font-size: 0.8rem;
   }
 }
 
@@ -504,10 +625,38 @@
 }
 
 @media (max-width: 480px) {
+  .dp-page-title {
+    font-size: 1.45rem;
+  }
+
+  .dp-page-subtitle {
+    font-size: 0.9rem;
+  }
+
+  .dp-header-row {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .dp-sidebar {
+    flex: 0 0 82px;
+    width: 82px;
+  }
+
+  .dp-doctors-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 8px;
+  }
+
+  .dp-search-submit-btn {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+  }
+
   .dp-container.with-user-sidebar .dp-content-wrapper {
     margin-left: 64px;
     max-width: calc(100vw - 64px);
-    padding: 16px 12px 60px;
+    padding: 14px 10px 60px;
   }
 }
 

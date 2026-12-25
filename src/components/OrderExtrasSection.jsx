@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Star, RotateCcw, Lock, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Star, RotateCcw, Lock, CheckCircle2, Camera } from 'lucide-react';
 import toast from 'react-hot-toast';
 import API_BASE_URL from '../config/api';
 
@@ -79,8 +79,12 @@ export const OrderExchangeGate = ({
   const [showExchangeForm, setShowExchangeForm] = useState(false);
   const [exchangeType, setExchangeType] = useState('exchange');
   const [exchangeReason, setExchangeReason] = useState('');
+  const [customerUpi, setCustomerUpi] = useState('');
+  const [userPhotoFile, setUserPhotoFile] = useState(null);
+  const [userPhotoPreview, setUserPhotoPreview] = useState('');
   const [conditionAccepted, setConditionAccepted] = useState(false);
   const [submittingExchange, setSubmittingExchange] = useState(false);
+  const userPhotoInputRef = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
@@ -90,6 +94,9 @@ export const OrderExchangeGate = ({
   useEffect(() => {
     setShowExchangeForm(false);
     setExchangeReason('');
+    setCustomerUpi('');
+    setUserPhotoFile(null);
+    setUserPhotoPreview('');
     setConditionAccepted(false);
   }, [orderId, itemIndex]);
 
@@ -121,25 +128,34 @@ export const OrderExchangeGate = ({
     }
     setSubmittingExchange(true);
     try {
+      const formData = new FormData();
+      formData.append('medicine_id', String(item.medicine_id || ''));
+      formData.append('item_index', String(itemIndex));
+      formData.append('exchange_type', exchangeType);
+      formData.append('exchange_reason', exchangeReason);
+      formData.append('condition_accepted', String(conditionAccepted));
+      if (exchangeType === 'return' && customerUpi.trim()) {
+        formData.append('customer_upi', customerUpi.trim());
+      }
+      if (userPhotoFile) {
+        formData.append('user_photo', userPhotoFile);
+      }
+
       const res = await fetch(`${API_BASE_URL}/api/payment/order-exchange/${orderId}`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({
-          medicine_id: item.medicine_id,
-          item_index: itemIndex,
-          exchange_type: exchangeType,
-          exchange_reason: exchangeReason,
-          condition_accepted: conditionAccepted,
-        }),
+        body: formData,
       });
       const data = await res.json();
       if (data.success && data.order) {
         toast.success(data.message || 'Request submitted successfully');
         setShowExchangeForm(false);
         setExchangeReason('');
+        setCustomerUpi('');
+        setUserPhotoFile(null);
+        setUserPhotoPreview('');
         setConditionAccepted(false);
         if (onOrderUpdated) onOrderUpdated(data.order);
       } else {
@@ -154,22 +170,72 @@ export const OrderExchangeGate = ({
   };
 
   if (hasExchangeRequest) {
+    const stageMap = {
+      requested: 'Requested — Delivery partner will pick up & click QC photo',
+      pickup_photo_sent: 'Pickup photo sent to Pharmacist — awaiting New Medicine approval',
+      approved_by_pharmacist: 'New Medicine approved by Pharmacist',
+      new_medicine_approved: 'New Medicine approved by Pharmacist — ready for delivery',
+      rejected_by_pharmacist: item.exchange_rejection_reason ? `Rejected: ${item.exchange_rejection_reason}` : 'Rejected by Pharmacist',
+      pickup_completed: 'Old item picked up & QC photo sent to Pharmacist',
+      exchange_delivered: 'New Replacement medicine delivered ✓',
+      return_picked_up: 'Return picked up — photo sent to Pharmacist for UPI approval',
+      upi_refund_initiated: `UPI refund ₹${Number(item.exchange_refund_amount || item.subtotal || 0).toFixed(0)} approved by Pharmacist ✓`,
+      completed: 'Completed ✓',
+    };
+    const stageLabel = stageMap[item.exchange_stage] || stageMap.requested;
+    const isRejected = exchangeStatus === 'rejected';
     return (
-      <div className="mo-exchange-gate requested">
+      <div className="mo-exchange-gate requested" style={isRejected ? { borderColor: '#fecaca', background: '#fef2f2' } : undefined}>
         <div className="mo-exchange-status-row">
           <div className="mo-exchange-info">
-            <CheckCircle2 size={15} className="mo-exchange-icon requested" />
+            <CheckCircle2 size={15} className="mo-exchange-icon requested" style={isRejected ? { color: '#dc2626' } : undefined} />
             <span>
               <strong>
                 {item.exchange_type === 'return' ? 'Return' : 'Exchange'} {exchangeStatus}
               </strong>
               {item.exchange_reason ? ` — ${item.exchange_reason}` : ''}
+              {stageLabel ? ` (${stageLabel})` : ''}
             </span>
           </div>
-          <span className="mo-exchange-pill requested">
-            {item.exchange_type === 'return' ? 'Return' : 'Exchange'} Requested
+          <span
+            className="mo-exchange-pill requested"
+            style={isRejected ? { background: '#fee2e2', color: '#b91c1c' } : undefined}
+          >
+            {item.exchange_type === 'return' && item.exchange_refund_status === 'completed'
+              ? `UPI Refunded ₹${item.exchange_refund_amount || item.subtotal || 0}`
+              : `${item.exchange_type === 'return' ? 'Return' : 'Exchange'} ${
+                  exchangeStatus === 'completed'
+                    ? 'Completed'
+                    : exchangeStatus === 'approved'
+                    ? 'Approved'
+                    : exchangeStatus === 'rejected'
+                    ? 'Rejected'
+                    : 'Requested'
+                }`}
           </span>
         </div>
+        {(item.exchange_customer_upi || item.exchange_user_photo || item.exchange_pickup_photo || item.exchange_delivered_photo) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8, alignItems: 'center', fontSize: 12, color: '#0f766e' }}>
+            {item.exchange_customer_upi && (
+              <span><strong>Refund UPI:</strong> {item.exchange_customer_upi}</span>
+            )}
+            {item.exchange_user_photo && (
+              <a href={item.exchange_user_photo} target="_blank" rel="noreferrer" style={{ color: '#0d9488', fontWeight: 700, textDecoration: 'underline' }}>
+                Your Photo
+              </a>
+            )}
+            {item.exchange_pickup_photo && (
+              <a href={item.exchange_pickup_photo} target="_blank" rel="noreferrer" style={{ color: '#0d9488', fontWeight: 700, textDecoration: 'underline' }}>
+                Pickup Photo
+              </a>
+            )}
+            {item.exchange_delivered_photo && (
+              <a href={item.exchange_delivered_photo} target="_blank" rel="noreferrer" style={{ color: '#0d9488', fontWeight: 700, textDecoration: 'underline' }}>
+                New Medicine Photo
+              </a>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -262,6 +328,53 @@ export const OrderExchangeGate = ({
               {submittingExchange ? 'Submitting...' : `Confirm ${exchangeType === 'return' ? 'Return' : 'Exchange'}`}
             </button>
           </div>
+          {exchangeType === 'return' && (
+            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <input
+                type="text"
+                className="mo-exchange-reason-input"
+                style={{ width: '100%', boxSizing: 'border-box' }}
+                placeholder="Enter your UPI ID for refund (e.g. name@okaxis or 9876543210@ybl)"
+                value={customerUpi}
+                onChange={(e) => setCustomerUpi(e.target.value)}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => userPhotoInputRef.current?.click()}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                    padding: '6px 12px', borderRadius: 8, border: '1.5px solid #99f6e4',
+                    background: '#f0fdfa', color: '#0f766e', fontWeight: 700, fontSize: 12.5, cursor: 'pointer'
+                  }}
+                >
+                  <Camera size={14} /> {userPhotoPreview ? 'Change Product Photo' : 'Click / Upload Product Photo (for Pharmacist)'}
+                </button>
+                <input
+                  ref={userPhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setUserPhotoFile(f);
+                    const r = new FileReader();
+                    r.onload = () => setUserPhotoPreview(String(r.result || ''));
+                    r.readAsDataURL(f);
+                  }}
+                />
+                {userPhotoPreview && (
+                  <img
+                    src={userPhotoPreview}
+                    alt="Product condition"
+                    style={{ width: 42, height: 42, objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                )}
+              </div>
+            </div>
+          )}
           <label className="mo-condition-checkbox-row">
             <input
               type="checkbox"

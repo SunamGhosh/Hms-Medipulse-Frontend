@@ -9,6 +9,7 @@ import {
   Clock,
   CreditCard,
   Headphones,
+  KeyRound,
   Mail,
   MapPin,
   Package,
@@ -28,8 +29,10 @@ import {
 
 const STATUS_DISPLAY = {
   paid:             { label: 'Order Placed',     tone: 'green', icon: CheckCircle2 },
-  processing:       { label: 'Processing',       tone: 'green', icon: Clock },
+  packed:           { label: 'Packed',           tone: 'green', icon: CheckCircle2 },
+  processing:       { label: 'Packed',           tone: 'green', icon: Clock },
   shipped:          { label: 'Shipped',          tone: 'green', icon: Truck },
+  in_transit:       { label: 'Proceed Further',  tone: 'green', icon: Truck },
   out_for_delivery: { label: 'Out for Delivery', tone: 'green', icon: Truck },
   delivered:        { label: 'Delivered',        tone: 'blue',  icon: CheckCircle2 },
   cancelled:        { label: 'Cancelled',        tone: 'red',   icon: XCircle },
@@ -82,12 +85,27 @@ const OrderDetailsView = ({
   const placedAt = order.placed_at || order.createdAt;
   const deliveredAt = order.tracking?.delivered_at || (isDelivered ? (order.updatedAt || placedAt) : null);
 
-  // Delivery / status timestamp string: date first and then time
+  // Delivery / status timestamp string: place + date/time for active transit, date/time ONLY for Delivered
   let statusTimestampLabel = '';
   if (isDelivered && deliveredAt) {
     statusTimestampLabel = `Delivered on ${formatDateThenTime(deliveredAt, true)}`;
   } else if (isCancelled) {
     statusTimestampLabel = `Cancelled on ${formatDateThenTime(placedAt, true)}`;
+  } else if (order.status === 'out_for_delivery') {
+    const p = order.tracking?.out_for_delivery_place;
+    const t = order.tracking?.out_for_delivery_at || placedAt;
+    statusTimestampLabel = `${p ? `${p} • ` : ''}${formatDateThenTime(t, true)}`;
+  } else if (order.status === 'in_transit') {
+    const p = order.tracking?.in_transit_place;
+    const t = order.tracking?.in_transit_at || placedAt;
+    statusTimestampLabel = `${p ? `${p} • ` : ''}${formatDateThenTime(t, true)}`;
+  } else if (order.status === 'shipped') {
+    const p = order.tracking?.shipped_place;
+    const t = order.tracking?.shipped_at || placedAt;
+    statusTimestampLabel = `${p ? `${p} • ` : ''}${formatDateThenTime(t, true)}`;
+  } else if (order.status === 'packed' || order.status === 'processing') {
+    const t = order.tracking?.packed_at || order.tracking?.processing_at || placedAt;
+    statusTimestampLabel = `Packed on ${formatDateThenTime(t, true)}`;
   } else {
     statusTimestampLabel = `Ordered on ${formatDateThenTime(placedAt, true)}`;
   }
@@ -190,6 +208,94 @@ const OrderDetailsView = ({
             </div>
           )}
         </div>
+
+        {/* 2b. Meesho/Myntra Style Delivery Security PIN & Delivery Partner Card */}
+        {order.status === 'out_for_delivery' && order.delivery_otp && (
+          <div style={{
+            marginTop: 12,
+            padding: '14px 16px',
+            borderRadius: 12,
+            background: 'linear-gradient(135deg, #f0fdfa 0%, #ecfdf5 100%)',
+            border: '1.5px solid #5eead4',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <KeyRound size={20} color="#0d9488" />
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#0f766e' }}>
+                  Delivery Security PIN (OTP)
+                </div>
+                <div style={{ fontSize: 12, color: '#065f46' }}>
+                  Share this PIN with your delivery partner at handover
+                  {order.payment_mode === 'COD' && order.payment_status !== 'paid'
+                    ? ` • Keep ₹${Number(order.grand_total || 0).toFixed(0)} ready (COD)`
+                    : ''}
+                </div>
+              </div>
+            </div>
+            <div style={{
+              fontFamily: 'monospace',
+              fontSize: 20,
+              fontWeight: 900,
+              letterSpacing: 4,
+              background: '#ffffff',
+              color: '#0f172a',
+              border: '1.5px solid #99f6e4',
+              padding: '6px 14px',
+              borderRadius: 10
+            }}>
+              {order.delivery_otp}
+            </div>
+          </div>
+        )}
+
+        {order.delivery_partner && !isCancelled && (
+          <div style={{
+            marginTop: 10,
+            padding: '11px 14px',
+            borderRadius: 10,
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Truck size={18} color="#0d9488" />
+              <div>
+                <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Delivery Partner</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f172a' }}>
+                  {order.delivery_partner.first_name} {order.delivery_partner.last_name}
+                </div>
+              </div>
+            </div>
+            {order.delivery_partner.phone && (
+              <a
+                href={`tel:${order.delivery_partner.phone}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: '#10b981',
+                  color: '#ffffff',
+                  textDecoration: 'none',
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  fontSize: 12.5,
+                  fontWeight: 700
+                }}
+              >
+                <Phone size={13} /> Call Partner
+              </a>
+            )}
+          </div>
+        )}
 
         {/* 3. Exchange / Return Window Gate (only when delivered, 7 days from delivery date) */}
         {isDelivered && (

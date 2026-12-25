@@ -15,8 +15,10 @@ import {
 
 const STATUS_CONFIG = {
   paid:             { label: 'Order Placed',     icon: CheckCircle2, colorClass: 'green' },
-  processing:       { label: 'Processing',       icon: Clock,        colorClass: 'green' },
+  packed:           { label: 'Packed',           icon: CheckCircle2, colorClass: 'green' },
+  processing:       { label: 'Packed',           icon: Clock,        colorClass: 'green' },
   shipped:          { label: 'Shipped',          icon: Truck,        colorClass: 'green' },
+  in_transit:       { label: 'Proceed Further',  icon: Truck,        colorClass: 'green' },
   out_for_delivery: { label: 'Out for Delivery', icon: Truck,        colorClass: 'green' },
   delivered:        { label: 'Delivered',        icon: CheckCircle2, colorClass: 'blue'  },
   cancelled:        { label: 'Cancelled',        icon: XCircle,      colorClass: 'red'   },
@@ -53,9 +55,25 @@ const OrderListCard = ({
 
   let timelineText = '';
   if (isDelivered) {
+    // Delivered shows ONLY Date & Time (no place)
     timelineText = `On ${formatDateThenTime(deliveredAt)}`;
   } else if (isCancelled) {
     timelineText = `On ${formatDateThenTime(placedAt)} As per your request`;
+  } else if (orderStatus === 'out_for_delivery') {
+    const outPlace = order.tracking?.out_for_delivery_place;
+    const outAt = order.tracking?.out_for_delivery_at;
+    timelineText = `${outPlace ? `${outPlace} • ` : ''}${outAt ? formatDateThenTime(outAt) : 'Today'}`;
+  } else if (orderStatus === 'in_transit') {
+    const inPlace = order.tracking?.in_transit_place;
+    const inAt = order.tracking?.in_transit_at;
+    timelineText = `${inPlace ? `${inPlace} • ` : ''}${inAt ? formatDateThenTime(inAt) : 'In Transit'}`;
+  } else if (orderStatus === 'shipped') {
+    const shPlace = order.tracking?.shipped_place;
+    const shAt = order.tracking?.shipped_at;
+    timelineText = `${shPlace ? `${shPlace} • ` : ''}${shAt ? formatDateThenTime(shAt) : 'Shipped'}`;
+  } else if (orderStatus === 'packed' || orderStatus === 'processing') {
+    const pkAt = order.tracking?.packed_at || order.tracking?.processing_at;
+    timelineText = `Packed${pkAt ? ` on ${formatDateThenTime(pkAt)}` : ' & ready for dispatch'}`;
   } else {
     const estDate = new Date(placedAt);
     estDate.setDate(estDate.getDate() + 3);

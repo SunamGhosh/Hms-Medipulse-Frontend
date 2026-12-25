@@ -7,6 +7,7 @@ import SignupModal from '../components/SignupModal';
 import BookAppointmentModal from '../components/BookAppointmentModal';
 import ProfileDropdown from '../components/ProfileDropdown';
 import Footer from '../components/Footer';
+import MobileNavMenu from '../components/MobileNavMenu';
 import API_BASE_URL from '../config/api';
 import './Home.css';
 
@@ -230,6 +231,10 @@ const Home = () => {
               </button>
             </>
           )}
+          <MobileNavMenu
+            onOpenLogin={() => setIsRoleModalOpen(true)}
+            onOpenSignup={() => setIsSignupModalOpen(true)}
+          />
         </div>
       </nav>
 

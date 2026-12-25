@@ -26,6 +26,7 @@ import MedicalRecordsList from './pages/MedicalRecordsList';
 import PatientsList from './pages/PatientsList';
 import AdminSettings from './pages/AdminSettings';
 import DeliveryAuth from './pages/DeliveryAuth';
+import DeliveryRegister from './pages/DeliveryRegister';
 import DeliveryDashboard from './pages/DeliveryDashboard';
 import OrdersList from './pages/OrdersList';
 import DeliveryPartnersList from './pages/DeliveryPartnersList';
@@ -35,11 +36,12 @@ import Coupons from './pages/Coupons';
 import ReferFriend from './pages/ReferFriend';
 
 import Chatbot from './components/Chatbot';
+import ConfirmModalHost from './components/ConfirmModal';
 import { Toaster } from 'react-hot-toast';
 
 function App() {
   const location = useLocation();
-  const hideChatbotPaths = ['/admin', '/doctor', '/pharmacist', '/video-call'];
+  const hideChatbotPaths = ['/admin', '/doctor', '/pharmacist', '/video-call', '/delivery'];
   const shouldShowChatbot = !hideChatbotPaths.some(path => location.pathname.startsWith(path));
 
   useEffect(() => {
@@ -99,6 +101,7 @@ function App() {
         <Route path="/pharmacist/login" element={<UserLogin />} />
         <Route path="/pharmacist/dashboard" element={<PharmacistDashboard />} />
         <Route path="/delivery-auth" element={<DeliveryAuth />} />
+        <Route path="/delivery-register" element={<DeliveryRegister />} />
         <Route path="/delivery-dashboard" element={<DeliveryDashboard />} />
         <Route path="/video-call/:roomId" element={<VideoCall />} />
 
@@ -126,6 +129,7 @@ function App() {
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
       {shouldShowChatbot && <Chatbot />}
+      <ConfirmModalHost />
     </>
   );
 }
