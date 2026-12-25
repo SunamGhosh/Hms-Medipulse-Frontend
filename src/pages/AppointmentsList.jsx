@@ -370,7 +370,7 @@ const AppointmentsList = () => {
                         <strong style={{ color: '#0f766e', display: 'block', fontSize: '11px', textTransform: 'uppercase', marginBottom: '2px' }}>
                           Recent Request Meet Date & Time
                         </strong>
-                        {(Boolean((appointment.follow_up_status && appointment.follow_up_status !== 'none') || appointment.follow_up_requested_at || (appointment.follow_up_time && appointment.follow_up_date))) ? (
+                        {((appointment.follow_up_status && appointment.follow_up_status !== 'none') || appointment.follow_up_requested_at || (appointment.follow_up_time && appointment.follow_up_date)) ? (
                           <span style={{ fontWeight: 700, color: appointment.follow_up_status === 'accepted' ? '#15803d' : appointment.follow_up_status === 'requested' ? '#1d4ed8' : '#0f172a' }}>
                             📅 {appointment.follow_up_date ? new Date(appointment.follow_up_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'} {appointment.follow_up_time ? `at ${appointment.follow_up_time}` : ''}
                           </span>

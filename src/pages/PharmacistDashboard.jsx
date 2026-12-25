@@ -3217,7 +3217,7 @@ Verification Status: Digitally Verified Medical Record
                                     <span style={{ color: '#6b7280', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
                                       Recent Request Meet Date & Time
                                     </span>
-                                    {(Boolean((appt.follow_up_status && appt.follow_up_status !== 'none') || appt.follow_up_requested_at || (appt.follow_up_time && appt.follow_up_date))) ? (
+                                    {((appt.follow_up_status && appt.follow_up_status !== 'none') || appt.follow_up_requested_at || (appt.follow_up_time && appt.follow_up_date)) ? (
                                       <span style={{ fontWeight: 800, color: isAccepted ? '#15803d' : isRequested ? '#0284c7' : '#1e293b' }}>
                                         📅 {formatDate(appt.follow_up_date)} {appt.follow_up_time ? `at ${appt.follow_up_time}` : ''}
                                       </span>

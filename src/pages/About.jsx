@@ -104,23 +104,23 @@ const About = () => {
         <div className="premium-hero-container">
           <div className="premium-hero-content">
             <div className="badge-glow">
-              <Sparkles size={14} className="text-teal" /> 
+              <Sparkles size={14} className="text-teal" />
               <span>THE FUTURE OF HEALTHCARE</span>
             </div>
             <h1 className="premium-title">
-              Redefining <br/>
+              Redefining <br />
               <span className="premium-gradient">Patient Care.</span>
             </h1>
             <p className="premium-subtitle">
-              Founded in 2026 by <strong>Sunam Ghosh, Ritu Singh, and Mandeep Kaur</strong>. <br/>
+              Founded in 2026 by <strong>Sunam Ghosh, Ritu Singh, and Mandeep Kaur</strong>. <br />
               We are seamlessly connecting the entire healthcare ecosystem to give doctors their time back.
             </p>
             <div className="hero-buttons">
-              <a href="#stats" className="btn-explore">Explore Our Impact <ArrowRight size={18}/></a>
+              <a href="#stats" className="btn-explore">Explore Our Impact <ArrowRight size={18} /></a>
             </div>
           </div>
           <div className="premium-hero-image-wrapper">
-            <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=800&auto=format&fit=crop" alt="Doctor providing care" className="hero-doctor-photo"/>
+            <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=800&auto=format&fit=crop" alt="Doctor providing care" className="hero-doctor-photo" />
           </div>
         </div>
       </header>
@@ -130,21 +130,21 @@ const About = () => {
         <div className="stats-banner-grid">
           {/* Stat 1 */}
           <div className="bento-item bento-stat theme-teal animate-on-scroll animate-stagger-item stagger-1">
-            <HeartPulse size={36} className="bento-icon"/>
+            <HeartPulse size={36} className="bento-icon" />
             <h2>500+</h2>
             <p>Partner Hospitals</p>
           </div>
 
           {/* Stat 2 */}
           <div className="bento-item bento-stat theme-blue animate-on-scroll animate-stagger-item stagger-2">
-            <Users size={36} className="bento-icon"/>
+            <Users size={36} className="bento-icon" />
             <h2>2M+</h2>
             <p>Patients Served</p>
           </div>
 
           {/* Stat 3 */}
           <div className="bento-item bento-stat theme-purple animate-on-scroll animate-stagger-item stagger-3">
-            <Award size={36} className="bento-icon"/>
+            <Award size={36} className="bento-icon" />
             <h2>99.9%</h2>
             <p>System Uptime</p>
           </div>
@@ -155,7 +155,7 @@ const About = () => {
       <section className="dedicated-mission-section animate-on-scroll animate-fade-in">
         <div className="mission-content-wrapper">
           <div className="mission-image-col">
-            <img src="https://images.unsplash.com/photo-1551076805-e1869033e561?q=80&w=1000&auto=format&fit=crop" alt="Medical Mission"/>
+            <img src="https://images.unsplash.com/photo-1551076805-e1869033e561?q=80&w=1000&auto=format&fit=crop" alt="Medical Mission" />
             <div className="mission-photo-glow"></div>
           </div>
           <div className="mission-text-col">
@@ -171,27 +171,27 @@ const About = () => {
       {/* Dedicated Core Values Section */}
       <section className="dedicated-values-section animate-on-scroll animate-zoom-in">
         <div className="text-center mb-5">
-           <h2 className="premium-section-title">Our Core Values</h2>
-           <p className="premium-section-subtitle">The pillars that guide every line of code we write.</p>
+          <h2 className="premium-section-title">Our Core Values</h2>
+          <p className="premium-section-subtitle">The pillars that guide every line of code we write.</p>
         </div>
         <div className="values-card-grid">
           <div className="value-dedicated-card">
-            <ShieldCheck size={32} className="val-icon text-teal mb-3"/>
+            <ShieldCheck size={32} className="val-icon text-teal mb-3" />
             <h3>Uncompromising Security</h3>
             <p>Medical data is sensitive. We employ military-grade encryption.</p>
           </div>
           <div className="value-dedicated-card">
-            <Target size={32} className="val-icon text-blue mb-3"/>
+            <Target size={32} className="val-icon text-blue mb-3" />
             <h3>Patient-Centric</h3>
             <p>Technology should heal, not hinder. Everything starts with the patient.</p>
           </div>
           <div className="value-dedicated-card">
-            <Globe size={32} className="val-icon text-purple mb-3"/>
+            <Globe size={32} className="val-icon text-purple mb-3" />
             <h3>Collaborative Care</h3>
             <p>Breaking down silos to enable seamless specialist communication.</p>
           </div>
           <div className="value-dedicated-card">
-            <Zap size={32} className="val-icon text-green mb-3"/>
+            <Zap size={32} className="val-icon text-green mb-3" />
             <h3>Lightning Fast</h3>
             <p>Speed is critical in healthcare. Our systems operate in milliseconds.</p>
           </div>
@@ -201,32 +201,32 @@ const About = () => {
       {/* Minimalist Founders Banner */}
       <section className="premium-founders">
         <div className="text-center mb-5">
-           <h2 className="premium-section-title">Meet The Visionaries</h2>
-           <p className="premium-section-subtitle">The leadership driving healthcare forward.</p>
+          <h2 className="premium-section-title">Meet The Visionaries</h2>
+          <p className="premium-section-subtitle">The leadership driving healthcare forward.</p>
         </div>
-        
+
         <div className="founders-row">
-           <div className="founder-avatar animate-on-scroll animate-stagger-item stagger-1">
-             <img src="/img/sunam-ghosh.jpeg" alt="Sunam Ghosh"/>
-             <div className="founder-info-overlay">
-                <h4>Sunam Ghosh</h4>
-                <span>Chief Executive Officer</span>
-             </div>
-           </div>
-           <div className="founder-avatar animate-on-scroll animate-stagger-item stagger-2">
-             <img src="/img/ritu-singh.jpeg" alt="Ritu Singh"/>
-             <div className="founder-info-overlay">
-                <h4>Ritu Singh</h4>
-                <span>Chief Medical Officer</span>
-             </div>
-           </div>
-           <div className="founder-avatar animate-on-scroll animate-stagger-item stagger-3">
-             <img src="/img/mandeep-kaur.jpeg" alt="Mandeep Kaur"/>
-             <div className="founder-info-overlay">
-                <h4>Mandeep Kaur</h4>
-                <span>Chief Technology Officer</span>
-             </div>
-           </div>
+          <div className="founder-avatar animate-on-scroll animate-stagger-item stagger-1">
+            <img src="/img/sunam-ghosh.jpeg" alt="Sunam Ghosh" />
+            <div className="founder-info-overlay">
+              <h4>Sunam Ghosh</h4>
+              <span>Chief Executive Officer</span>
+            </div>
+          </div>
+          <div className="founder-avatar animate-on-scroll animate-stagger-item stagger-2">
+            <img src="/img/ritu-singh.jpeg" alt="Ritu Singh" />
+            <div className="founder-info-overlay">
+              <h4>Ritu Singh</h4>
+              <span>Chief Medical Officer</span>
+            </div>
+          </div>
+          <div className="founder-avatar animate-on-scroll animate-stagger-item stagger-3">
+            <img src="/img/myphoto.jpeg.jpg" alt="Mandeep Kaur" />
+            <div className="founder-info-overlay">
+              <h4>Mandeep Kaur</h4>
+              <span>Chief Technology Officer</span>
+            </div>
+          </div>
         </div>
       </section>
 

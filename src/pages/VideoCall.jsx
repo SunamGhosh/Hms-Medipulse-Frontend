@@ -9,6 +9,7 @@ import {
 import API_BASE_URL from '../config/api';
 import './VideoCall.css';
 
+const API = API_BASE_URL;
 const SOCKET_URL = API_BASE_URL;
 
 const ICE_SERVERS = {

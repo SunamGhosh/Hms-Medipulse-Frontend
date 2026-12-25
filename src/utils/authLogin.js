@@ -55,7 +55,6 @@ async function tryRoleLogin(config, email, password, referralCode = '') {
     password,
     ...(config.key === 'user' && referralCode ? { referral_code: referralCode } : {}),
   };
-
   const response = await fetch(`${API_BASE_URL}${config.endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

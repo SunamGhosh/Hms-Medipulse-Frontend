@@ -8,6 +8,7 @@ export const CheckoutCouponCard = ({
   title = 'New User Welcome Offer — 10% OFF',
   subtitle,
   couponCode = 'WELCOME10',
+  discountPercent = 10,
   discountAmount = 0,
   applied = false,
   onToggle,
@@ -67,8 +68,8 @@ export const CheckoutCouponCard = ({
           <p style={{ margin: '2px 0 0', fontSize: 12, color: '#475569' }}>
             {subtitle ||
               (applied
-                ? `Saving ₹${Number(discountAmount || 0).toFixed(2)} (10% OFF) on this booking!`
-                : `Apply to save ₹${Number(discountAmount || 0).toFixed(2)} (10% OFF)`)}
+                ? `Saving ₹${Number(discountAmount || 0).toFixed(2)} (${discountPercent}% OFF)!`
+                : `Apply to save ₹${Number(discountAmount || 0).toFixed(2)} (${discountPercent}% OFF)`)}
           </p>
         </div>
       </div>
@@ -89,7 +90,7 @@ export const CheckoutCouponCard = ({
           whiteSpace: 'nowrap',
         }}
       >
-        {applied ? 'Applied ✓ (Remove)' : 'Apply 10% OFF'}
+        {applied ? 'Applied ✓ (Remove)' : `Apply ${discountPercent}% OFF`}
       </button>
     </div>
   );
@@ -103,7 +104,7 @@ export const WelcomeCouponBanner = ({
   onOrderClick,
   onBookAppointmentClick,
 }) => {
-  if (!eligibility || (!eligibility.firstOrderEligible && !eligibility.firstAppointmentEligible)) {
+  if (!eligibility || (!eligibility.firstOrderEligible && !eligibility.firstAppointmentEligible && !eligibility.referralBonusEligible)) {
     return null;
   }
 
@@ -270,6 +271,51 @@ export const WelcomeCouponBanner = ({
             <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.9 }}>Used ✓</span>
           )}
         </div>
+
+        {/* 5% Medicine-Only Referral Bonus Pill (only when user signed up with a refer code) */}
+        {eligibility.referralBonusEligible && (
+          <div
+            style={{
+              background: 'rgba(255,255,255,0.18)',
+              border: '1px dashed rgba(254, 243, 199, 0.75)',
+              borderRadius: 12,
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                5% OFF All Medicines ({eligibility.referralBonusCode || 'REF5'})
+              </div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)' }}>
+                One-time referral bonus valid on medicines
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOrderClick}
+              style={{
+                background: '#fef3c7',
+                color: '#92400e',
+                border: 'none',
+                borderRadius: 8,
+                padding: '7px 12px',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Use on Medicines <ArrowRight size={13} />
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
