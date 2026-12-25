@@ -7,6 +7,7 @@ import {
   Search, Filter, CalendarDays, RotateCcw, RefreshCw, Mail, IndianRupee, FileText, Download, CreditCard, Pill, Tag
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { confirmAction } from '../components/ConfirmModal';
 import {
   APPOINTMENT_STATUS_TABS,
   APPOINTMENT_DATE_TABS,
@@ -896,7 +897,13 @@ const DoctorDashboard = () => {
       "• No refund will be issued to the patient.\n" +
       "• Active window: Only enabled for 30 minutes from scheduled start time.\n\n" +
       "Do you want to confirm?";
-    if (!window.confirm(confirmMessage)) return;
+    const confirmed = await confirmAction({
+      title: 'Mark Patient No-Show',
+      message: confirmMessage,
+      confirmText: 'Yes, Mark Expired',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     const token = getToken();
     try {
       const res = await fetch(`${API}/appointment/doctor/${apptId}/no-show`, {
@@ -976,7 +983,13 @@ const DoctorDashboard = () => {
 
   // End follow-up online meeting
   const handleEndFollowUpMeetingDoctor = async (apptId) => {
-    if (!window.confirm("Are you sure you want to end this follow-up meeting? This will mark the follow-up consultation as completed.")) return;
+    const confirmed = await confirmAction({
+      title: 'End Follow-Up Meeting',
+      message: 'Are you sure you want to end this follow-up meeting? This will mark the follow-up consultation as completed.',
+      confirmText: 'End Meeting',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     const token = getToken();
     try {
       const res = await fetch(`${API}/appointment/doctor/${apptId}/followup-complete`, {
@@ -1018,7 +1031,13 @@ const DoctorDashboard = () => {
   // Doctor marks offline follow-up patient as no-show
   const handleFollowUpNoShow = async (appt) => {
     const bookerLabel = appt.booker_role === 'pharmacist' ? 'Pharmacist' : 'User';
-    if (!window.confirm(`Are you sure you want to mark this offline follow-up as expired because ${bookerLabel} did not visit clinic?`)) return;
+    const confirmed = await confirmAction({
+      title: 'Mark Follow-Up No-Show',
+      message: `Are you sure you want to mark this offline follow-up as expired because ${bookerLabel} did not visit clinic?`,
+      confirmText: 'Mark Expired',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     const token = getToken();
     try {
       const res = await fetch(`${API}/appointment/doctor/${appt._id}/followup-no-show`, {
@@ -1069,7 +1088,13 @@ const DoctorDashboard = () => {
 
   // Doctor ends / stops the online meeting call
   const handleEndMeetingDoctor = async (apptId) => {
-    if (!window.confirm("Are you sure you want to stop/end this meeting? This will mark the consultation as completed and end the call for all participants.")) return;
+    const confirmed = await confirmAction({
+      title: 'End Consultation Meeting',
+      message: 'Are you sure you want to stop/end this meeting? This will mark the consultation as completed and end the call for all participants.',
+      confirmText: 'End Meeting',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     const token = getToken();
     try {
       const res = await fetch(`${API}/appointment/doctor/${apptId}/call-complete`, {

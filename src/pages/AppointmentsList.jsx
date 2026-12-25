@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
+import { confirmAction } from '../components/ConfirmModal';
 import { Search, X, CalendarDays, RefreshCw } from 'lucide-react';
 import {
   APPOINTMENT_STATUS_TABS,
@@ -54,7 +55,13 @@ const AppointmentsList = () => {
   }, [fetchAppointments]);
 
   const handleCancel = async (id) => {
-    if (!window.confirm("Cancel this appointment?")) return;
+    const confirmed = await confirmAction({
+      title: 'Cancel Appointment',
+      message: 'Cancel this appointment?',
+      confirmText: 'Yes, Cancel',
+      cancelText: 'Keep',
+    });
+    if (!confirmed) return;
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`${import.meta.env.VITE_URL}/appointment/admin/${id}/cancel`, {

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { Search, FileText, AlertTriangle, Archive, RotateCcw, CheckCircle, Clock } from 'lucide-react';
+import { confirmAction } from '../components/ConfirmModal';
 import './MedicalRecordsList.css';
 
 const MedicalRecordsList = () => {
@@ -35,7 +37,13 @@ const MedicalRecordsList = () => {
   }, []);
 
   const handleArchive = async (recordId) => {
-    if (!window.confirm('Archive this medical record?')) return;
+    const confirmed = await confirmAction({
+      title: 'Archive Medical Record',
+      message: 'Archive this medical record?',
+      confirmText: 'Archive',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     setActionLoading(recordId);
     try {
       const token = localStorage.getItem('token');
@@ -48,11 +56,12 @@ const MedicalRecordsList = () => {
         setRecords(prev =>
           prev.map(r => r._id === recordId ? { ...r, record_status: 'Archived' } : r)
         );
+        toast.success('Medical record archived');
       } else {
-        alert(data.message || 'Archive failed');
+        toast.error(data.message || 'Archive failed');
       }
     } catch (err) {
-      alert('Connection error.');
+      toast.error('Connection error.');
     } finally {
       setActionLoading(null);
     }
@@ -71,11 +80,12 @@ const MedicalRecordsList = () => {
         setRecords(prev =>
           prev.map(r => r._id === recordId ? { ...r, record_status: 'Active' } : r)
         );
+        toast.success('Medical record restored');
       } else {
-        alert(data.message || 'Restore failed');
+        toast.error(data.message || 'Restore failed');
       }
     } catch (err) {
-      alert('Connection error.');
+      toast.error('Connection error.');
     } finally {
       setActionLoading(null);
     }

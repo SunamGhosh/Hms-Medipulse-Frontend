@@ -17,6 +17,7 @@ import {
 import toast from 'react-hot-toast';
 import UserSidebar from '../components/UserSidebar';
 import BookAppointmentModal from '../components/BookAppointmentModal';
+import { confirmAction } from '../components/ConfirmModal';
 import API_BASE_URL from '../config/api';
 import './Wishlist.css';
 
@@ -153,7 +154,13 @@ const Wishlist = () => {
 
   const handleClearWishlist = async () => {
     if (wishlistItems.length === 0 && doctorWishlist.length === 0) return;
-    if (!window.confirm('Are you sure you want to clear your entire wishlist?')) return;
+    const confirmed = await confirmAction({
+      title: 'Clear Wishlist',
+      message: 'Are you sure you want to clear your entire wishlist?',
+      confirmText: 'Clear Wishlist',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
 
     try {
       setWishlistItems([]);

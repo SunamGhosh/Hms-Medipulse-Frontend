@@ -57,10 +57,14 @@ const OrdersList = () => {
 
   const getStatusBadge = (status) => {
     switch (status) {
-      case 'paid': case 'processing':
-        return <span className="ol-badge badge-processing"><Clock size={13} /> Processing</span>;
+      case 'paid': case 'pending':
+        return <span className="ol-badge badge-pending"><Clock size={13} /> Order Placed</span>;
+      case 'packed': case 'processing':
+        return <span className="ol-badge badge-processing"><Clock size={13} /> Packed</span>;
       case 'shipped':
         return <span className="ol-badge badge-shipped"><Truck size={13} /> Shipped</span>;
+      case 'in_transit':
+        return <span className="ol-badge badge-shipped"><Truck size={13} /> Proceed Further</span>;
       case 'out_for_delivery':
         return <span className="ol-badge badge-out-delivery"><Truck size={13} /> Out for Delivery</span>;
       case 'delivered':
@@ -132,7 +136,7 @@ const OrdersList = () => {
               <th>Customer Details</th>
               <th>Items & Total</th>
               <th>Status</th>
-              <th>Estimated Delivery Time</th>
+              <th>Delivery Partner</th>
               <th>OTP & Delivery Verification</th>
             </tr>
           </thead>
@@ -175,11 +179,20 @@ const OrdersList = () => {
                     </div>
                   </td>
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.88rem', fontWeight: 700, color: '#0d9488' }}>
-                      <Clock size={15} /> ~{order.estimated_delivery_minutes || 25} Mins
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                      {order.tracking?.out_for_delivery_at ? `Out: ${new Date(order.tracking.out_for_delivery_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : 'Processing'}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 165 }}>
+                      {order.delivery_boy_id ? (
+                        <div style={{ fontSize: '0.82rem', color: '#0f172a', fontWeight: 700 }}>
+                          <Truck size={13} style={{ verticalAlign: '-2px', marginRight: 4, color: '#0d9488' }} />
+                          {order.delivery_boy_id.first_name} {order.delivery_boy_id.last_name}
+                          <div style={{ fontSize: '0.73rem', color: '#64748b', fontWeight: 500 }}>
+                            {order.delivery_boy_id.phone || ''} {order.delivery_boy_id.vehicle_number ? `• ${order.delivery_boy_id.vehicle_number}` : ''}
+                          </div>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', color: '#d97706', fontWeight: 700 }}>
+                          Open Pickup (Waiting for Partner)
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td>

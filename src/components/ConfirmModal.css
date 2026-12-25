@@ -1,0 +1,170 @@
+/* ============================================================
+   MediPulse Styled In-App Confirmation Modal
+   ============================================================ */
+
+.mp-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.mp-confirm-card {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  background: #ffffff;
+  border: 1.5px solid #ccfbf1;
+  border-radius: 20px;
+  padding: 26px 22px 20px;
+  text-align: center;
+  box-shadow: 0 24px 55px rgba(15, 23, 42, 0.24);
+  font-family: var(--font-main, 'Outfit', system-ui, -apple-system, sans-serif);
+  animation: mpConfirmIn 0.18s ease-out;
+}
+
+@keyframes mpConfirmIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mp-confirm-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mp-confirm-x:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.mp-confirm-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+
+.mp-confirm-icon.danger {
+  background: #fef2f2;
+  color: #dc2626;
+  box-shadow: 0 0 0 5px #fff5f5;
+}
+
+.mp-confirm-icon.primary {
+  background: #f0fdfa;
+  color: #0d9488;
+  box-shadow: 0 0 0 5px #ecfdf5;
+}
+
+.mp-confirm-title {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.mp-confirm-message {
+  margin: 0 0 20px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #475569;
+  white-space: pre-line;
+}
+
+.mp-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.mp-confirm-btn {
+  padding: 10px 14px;
+  border-radius: 11px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.18s ease;
+}
+
+.mp-confirm-btn.cancel {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.mp-confirm-btn.cancel:hover {
+  background: #f1f5f9;
+}
+
+.mp-confirm-btn.danger {
+  background: #dc2626;
+  border: 1px solid #dc2626;
+  color: #ffffff;
+}
+
+.mp-confirm-btn.danger:hover {
+  background: #b91c1c;
+}
+
+.mp-confirm-btn.primary {
+  background: #0d9488;
+  border: 1px solid #0d9488;
+  color: #ffffff;
+}
+
+.mp-confirm-btn.primary:hover {
+  background: #0f766e;
+}
+
+html[data-theme="dark"] .mp-confirm-card {
+  background: #111827;
+  border-color: #334155;
+}
+
+html[data-theme="dark"] .mp-confirm-title {
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] .mp-confirm-message {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .mp-confirm-x {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .mp-confirm-btn.cancel {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}

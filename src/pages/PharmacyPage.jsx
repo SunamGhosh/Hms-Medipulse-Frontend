@@ -108,12 +108,14 @@ const PharmacyPage = () => {
         setLoading(false);
       }
     };
-    
+
     fetchMedicines();
+    const pollMeds = setInterval(fetchMedicines, 5000);
     if (token) {
       fetchCart();
       fetchWishlist();
     }
+    return () => clearInterval(pollMeds);
   }, [token]);
 
   const fetchCart = async () => {
@@ -477,17 +479,24 @@ const PharmacyPage = () => {
                     <div className="pp-medicine-info">
                       <span className="pp-category-tag">{med.category}</span>
                       <h3 className="pp-medicine-name">{med.medicine_name}</h3>
+                      <div style={{ fontSize: '11.5px', color: '#0f766e', fontWeight: 600, marginBottom: '6px' }}>
+                        By {med.added_by_name || 'Rubina Mandal'} • {med.pharmacy_name || 'Shyam Medical'}
+                      </div>
                       
                       <div className="pp-medicine-pricing">
                         <span className="pp-price">₹{med.price}</span>
-                        <span className="pp-stock">{med.stock_available} in stock</span>
+                        <span className="pp-stock" style={{ color: med.stock_available <= 0 ? '#dc2626' : undefined, fontWeight: med.stock_available <= 0 ? 700 : undefined }}>
+                          {med.stock_available > 0 ? `${med.stock_available} in stock` : 'Out of stock'}
+                        </span>
                       </div>
                       
                       <button 
                         className="pp-buy-btn"
+                        disabled={Number(med.stock_available || 0) <= 0}
+                        style={Number(med.stock_available || 0) <= 0 ? { opacity: 0.55, cursor: 'not-allowed', background: '#94a3b8' } : undefined}
                         onClick={() => handleAddToCart(med._id)}
                       >
-                        ADD TO CART
+                        {Number(med.stock_available || 0) <= 0 ? 'OUT OF STOCK' : 'ADD TO CART'}
                       </button>
                     </div>
                   </div>

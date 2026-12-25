@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MapPin, Plus, Edit3, Trash2, CheckCircle2, Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { confirmAction } from './ConfirmModal';
 import API_BASE_URL from '../config/api';
 
 /**
@@ -135,7 +136,13 @@ const AddressBookSection = ({ token, onAddressesChanged, compact = false }) => {
   };
 
   const handleDelete = async (addressId) => {
-    if (!window.confirm('Remove this saved address?')) return;
+    const confirmed = await confirmAction({
+      title: 'Remove Address',
+      message: 'Remove this saved address?',
+      confirmText: 'Remove',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`${API_BASE_URL}/user/addresses/${addressId}`, {
         method: 'DELETE',

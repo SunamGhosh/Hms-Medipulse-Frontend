@@ -26,6 +26,7 @@ import {
 import toast from 'react-hot-toast';
 import ProfileDropdown from '../components/ProfileDropdown';
 import MobileNavMenu from '../components/MobileNavMenu';
+import { confirmAction } from '../components/ConfirmModal';
 import { OrderExchangeGate, formatGateDate } from '../components/OrderExtrasSection';
 import API_BASE_URL from '../config/api';
 import './ContactUs.css';
@@ -118,8 +119,10 @@ function getItemHelpStatusMeta(order, item) {
   }
   const activeLabels = {
     paid: 'Order Placed',
-    processing: 'Processing',
+    packed: 'Packed',
+    processing: 'Packed',
     shipped: 'Shipped',
+    in_transit: 'Proceed Further',
     out_for_delivery: 'Out for Delivery',
     pending: 'Pending',
   };
@@ -227,7 +230,13 @@ const ContactUs = () => {
   };
 
   const handleCancelOrder = async (orderId) => {
-    if (!window.confirm('Are you sure you want to cancel this order?')) return;
+    const confirmed = await confirmAction({
+      title: 'Cancel Order',
+      message: 'Are you sure you want to cancel this order?',
+      confirmText: 'Yes, Cancel Order',
+      cancelText: 'Keep Order',
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`${API_BASE_URL}/api/payment/update-order-status/${orderId}`, {
         method: 'PUT',
